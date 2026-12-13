@@ -94,6 +94,53 @@ def _explicit_body_chunks(request: PlanInput) -> list[str] | None:
     return chunks if chunks and "".join(chunks) == source else None
 
 
+def _assign_chunks_by_existing_pages(
+    result: PlanResult, request: PlanInput, chunks: list[str]
+) -> PlanResult:
+    """Reuse a page only when the literal source fragment has one strongest match."""
+    fragments = [chunk.strip("，,。；;！？!? \n") for chunk in chunks]
+    if any(len(fragment) < 4 for fragment in fragments) or len(set(fragments)) != len(fragments):
+        return result
+    assigned: dict[int, list[str]] = {}
+    previous = -1
+    for fragment, chunk in zip(fragments, chunks, strict=True):
+        scores = []
+        for page in result.plan.pages:
+            title = page.title.strip()
+            body_fragments = [part for part in re.split(r"[，,。；;！？!?\n]+", page.body) if part]
+            score = 0
+            if fragment in page.body or fragment == title:
+                score = 3
+            elif len(title) >= 4 and title in fragment:
+                score = 2
+            elif any(
+                len(part.strip()) >= 4 and part.strip() in fragment for part in body_fragments
+            ):
+                score = 1
+            scores.append(score)
+        best = max(scores, default=0)
+        matches = [index for index, score in enumerate(scores) if score == best]
+        if not best or len(matches) != 1 or matches[0] < previous:
+            return result
+        previous = matches[0]
+        assigned.setdefault(previous, []).append(chunk)
+    if len(assigned) < 2:
+        return result
+    ids = {page.template_id for page in result.plan.pages}
+    candidates = {candidate.id: candidate for candidate in request.candidate_templates}
+    if len(ids) != 1 or not ids <= candidates.keys():
+        return result
+    limit = candidates[next(iter(ids))].body_max_chars
+    bodies = {index: "".join(values).strip() for index, values in assigned.items()}
+    if any(not body or len(body) > limit for body in bodies.values()):
+        return result
+    payload = result.model_dump(mode="json", by_alias=True)
+    for index, body in bodies.items():
+        payload["plan"]["pages"][index]["body"] = body
+    payload["plan"]["warnings"].append("已按原文分配正文，请核对分页。")
+    return PlanResult.model_validate(payload, strict=True)
+
+
 def _repair_small_model_labeled_body(result: PlanResult, request: PlanInput) -> PlanResult:
     """Repartition explicit source text only when page titles give unambiguous anchors."""
     if request.outline or request.page_count < 2:
@@ -113,7 +160,7 @@ def _repair_small_model_labeled_body(result: PlanResult, request: PlanInput) -> 
         title = page.title.strip()
         positions = [i for i, chunk in enumerate(chunks) if title and title in chunk]
         if len(positions) != 1 or positions[0] <= starts[-1]:
-            return result
+            return _assign_chunks_by_existing_pages(result, request, chunks)
         starts.append(positions[0])
     starts.append(len(chunks))
     ids = {page.template_id for page in pages}

@@ -295,3 +295,36 @@ def test_small_model_does_not_repartition_ambiguous_title(plan_input, result, se
     assert any("重复" in warning for warning in actual["plan"]["warnings"])
     assert "body" in actual["missing"]
     assert any(question["field"] == "body" for question in actual["questions"])
+
+
+def test_small_model_preserves_grouped_source_with_unique_page_matches(
+    plan_input, result, settings
+):
+    settings = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M"})
+    source = (
+        "说明活动背景，介绍推荐书目，分享阅读体会，讨论阅读方法，邀请同学交流，总结活动并感谢参与。"
+    )
+    plan_input["rawText"] = plan_input["rawText"].replace("欢迎参加。", source)
+    titles = [
+        "科学讲座",
+        "活动背景与推荐书目",
+        "阅读分享",
+        "同学交流",
+        "总结活动并感谢参与",
+        "科学讲座",
+    ]
+    bodies = [
+        "周六14:00，图书馆。",
+        "说明活动背景，介绍推荐书目。",
+        "分享阅读体会，讨论阅读方法。",
+        "邀请同学交流。",
+        "总结活动，感谢参与。",
+        "科学讲座。",
+    ]
+    for page, title, body in zip(result["plan"]["pages"], titles, bodies, strict=True):
+        page["title"], page["body"] = title, body
+    actual = invoke(plan_input, settings, lambda req: httpx.Response(200, json=envelope(result)))
+    body = "".join(page["body"] for page in actual["plan"]["pages"])
+    for fragment in source.strip("。").split("，"):
+        assert fragment in body
+    assert "body" not in actual["missing"]

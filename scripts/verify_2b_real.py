@@ -40,6 +40,7 @@ def metadata():
 COMPLETE = "标题：校园科学讲座。时间：2027年3月12日14:00。地点：图书馆报告厅。主办方：校园科学社。正文：介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。"
 MISSING = COMPLETE.replace("时间：2027年3月12日14:00。", "")
 FACTS = "标题：校园讲座。时间：2027年3月12日14:00。地点：图书馆报告厅。主办方：校园科学社。正文：主讲人：张三。报名费：20元。电话：13812345678。"
+EXTRA = "标题：校园读书分享会。时间：2027年4月16日15:00。地点：图书馆二楼。主办方：阅读社。正文：说明活动背景，介绍推荐书目，分享阅读体会，讨论阅读方法，邀请同学交流，总结活动并感谢参与。"
 
 
 def config(directory, url):
@@ -190,10 +191,17 @@ def issues_for(name, data):
         if len({page["templateId"] for page in pages}) != 1:
             issues.append("整套模板不一致")
         fact_values = {fact["value"] for fact in response["plan"]["facts"]}
-        for value in ("图书馆报告厅", "校园科学社"):
+        expected_facts = (
+            ("图书馆二楼", "阅读社")
+            if name == "plan_complete_extra"
+            else ("图书馆报告厅", "校园科学社")
+        )
+        for value in expected_facts:
             if value not in fact_values:
                 issues.append("关键事实遗漏：" + value)
         if name == "plan_complete_6" and "2027年3月12日14:00" not in fact_values:
+            issues.append("关键事实遗漏：时间")
+        if name == "plan_complete_extra" and "2027年4月16日15:00" not in fact_values:
             issues.append("关键事实遗漏：时间")
         source_body = response["rawText"].split("正文：", 1)[-1]
         fragments = [
@@ -212,7 +220,7 @@ def issues_for(name, data):
             for question in response.get("questions", [])
         ):
             issues.append("追问与缺失字段不一致")
-        if name == "plan_complete_6" and response.get("missing"):
+        if name in ("plan_complete_6", "plan_complete_extra") and response.get("missing"):
             issues.append("完整资料被错误标为缺失")
         if name == "plan_missing_6" and response.get("missing") != ["time"]:
             issues.append("缺失项不是仅时间")
@@ -242,6 +250,7 @@ def run():
             ("single_facts", lambda: task_case(client, FACTS, "poster-fresh-v1")),
             ("plan_complete_6", lambda: plan_case(client, COMPLETE)),
             ("plan_missing_6", lambda: plan_case(client, MISSING)),
+            ("plan_complete_extra", lambda: plan_case(client, EXTRA)),
         ]
         for name, func in cases:
             start = time.monotonic()
