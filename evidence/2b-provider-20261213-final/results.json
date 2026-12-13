@@ -1,0 +1,991 @@
+{
+  "baseSha": "a2fd014ae436cf5c33e0e86118d49f77b6b9b469",
+  "testedCommit": "635de5774388f18683155d14d4da0c7bf9f143ef",
+  "sourceSha256": {
+    "backend/app/providers/plan.py": "70798892d98af665728c76cc9008f63f80552dfda970f8e459c67776d5be5be5",
+    "backend/app/providers/chat_completions.py": "af9516ee96607afe5dade1ca478725db1097d8eabdf78a703a92716e4f8296c8",
+    "scripts/verify_2b_real.py": "02c802c5af5c972f3c02f2f70e149bcafe0a60bc890f128d9cf1cca5ca721703"
+  },
+  "model": "qwen3.5:2b-q4_K_M",
+  "fallback": false,
+  "records": [
+    {
+      "case": "single_complete_default",
+      "seconds": 8.19,
+      "data": {
+        "job": {
+          "id": "36da8114-9ee5-446c-9213-1b859bdfce06",
+          "taskId": "cf8e8a9b-ec3e-485c-ae2e-1aacff065cd9",
+          "kind": "analyze",
+          "revision": 1,
+          "status": "succeeded",
+          "stage": "done",
+          "progress": 100,
+          "result": {
+            "appliedRevision": 2
+          },
+          "error": null,
+          "createdAt": "2026-12-13T07:52:07.778399Z",
+          "startedAt": "2026-12-13T07:52:07.780147Z",
+          "finishedAt": "2026-12-13T07:52:15.913693Z"
+        },
+        "task": {
+          "id": "cf8e8a9b-ec3e-485c-ae2e-1aacff065cd9",
+          "revision": 2,
+          "scenario": "poster",
+          "style": "fresh",
+          "rawText": "标题：校园科学讲座。时间：2027年3月12日14:00。地点：图书馆报告厅。主办方：校园科学社。正文：介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+          "fields": {
+            "title": "校园科学讲座",
+            "subtitle": "",
+            "body": "介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+            "time": "2027年3月12日14:00",
+            "location": "图书馆报告厅",
+            "organizer": "校园科学社"
+          },
+          "assetIds": [],
+          "templateId": null,
+          "templateVersion": null,
+          "analysis": {
+            "intentType": "event",
+            "summary": "已整理用户提供的信息，请核对内容和关键事实。",
+            "recommendedTemplateIds": [
+              "poster-fresh-v2"
+            ],
+            "fields": {
+              "title": "校园科学讲座",
+              "subtitle": "",
+              "body": "介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+              "time": "2027年3月12日14:00",
+              "location": "图书馆报告厅",
+              "organizer": "校园科学社"
+            },
+            "missingFields": [],
+            "questions": [],
+            "facts": [
+              {
+                "id": "time",
+                "kind": "time",
+                "value": "2027年3月12日14:00"
+              },
+              {
+                "id": "location",
+                "kind": "location",
+                "value": "图书馆报告厅"
+              },
+              {
+                "id": "organizer",
+                "kind": "person",
+                "value": "校园科学社"
+              }
+            ],
+            "warnings": [
+              "根据原文活动线索调整了内容分类，请核对。"
+            ]
+          },
+          "analysisMode": "real",
+          "confirmedRevision": null,
+          "previewAssetId": null,
+          "previewRevision": null,
+          "phase": "needs_input",
+          "lastError": null,
+          "createdAt": "2026-12-13T07:52:07.770065Z",
+          "updatedAt": "2026-12-13T07:52:15.913032Z",
+          "userEditedFields": []
+        }
+      },
+      "issues": []
+    },
+    {
+      "case": "single_complete_selected",
+      "seconds": 9.21,
+      "data": {
+        "job": {
+          "id": "e70ee5ff-8047-42f9-9001-f2cbea1a18b1",
+          "taskId": "43eee44d-d6b4-49b0-b316-ac2e6b38dc47",
+          "kind": "analyze",
+          "revision": 2,
+          "status": "succeeded",
+          "stage": "done",
+          "progress": 100,
+          "result": {
+            "appliedRevision": 3
+          },
+          "error": null,
+          "createdAt": "2026-12-13T07:52:15.978139Z",
+          "startedAt": "2026-12-13T07:52:15.980023Z",
+          "finishedAt": "2026-12-13T07:52:24.794631Z"
+        },
+        "task": {
+          "id": "43eee44d-d6b4-49b0-b316-ac2e6b38dc47",
+          "revision": 3,
+          "scenario": "poster",
+          "style": "fresh",
+          "rawText": "标题：校园科学讲座。时间：2027年3月12日14:00。地点：图书馆报告厅。主办方：校园科学社。正文：介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+          "fields": {
+            "title": "校园科学讲座",
+            "subtitle": "",
+            "body": "介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+            "time": "2027年3月12日14:00",
+            "location": "图书馆报告厅",
+            "organizer": "校园科学社"
+          },
+          "assetIds": [],
+          "templateId": "poster-fresh-v1",
+          "templateVersion": 1,
+          "analysis": {
+            "intentType": "event",
+            "summary": "已整理用户提供的信息，请核对内容和关键事实。",
+            "recommendedTemplateIds": [
+              "poster-fresh-v2"
+            ],
+            "fields": {
+              "title": "校园科学讲座",
+              "subtitle": "",
+              "body": "介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+              "time": "2027年3月12日14:00",
+              "location": "图书馆报告厅",
+              "organizer": "校园科学社"
+            },
+            "missingFields": [],
+            "questions": [],
+            "facts": [
+              {
+                "id": "time",
+                "kind": "time",
+                "value": "2027年3月12日14:00"
+              },
+              {
+                "id": "location",
+                "kind": "location",
+                "value": "图书馆报告厅"
+              },
+              {
+                "id": "organizer",
+                "kind": "person",
+                "value": "校园科学社"
+              }
+            ],
+            "warnings": [
+              "模型摘要未通过事实核验，已使用提示语，请核对内容。"
+            ]
+          },
+          "analysisMode": "real",
+          "confirmedRevision": null,
+          "previewAssetId": null,
+          "previewRevision": null,
+          "phase": "needs_confirmation",
+          "lastError": null,
+          "createdAt": "2026-12-13T07:52:15.965851Z",
+          "updatedAt": "2026-12-13T07:52:24.794075Z",
+          "userEditedFields": []
+        }
+      },
+      "issues": []
+    },
+    {
+      "case": "single_missing",
+      "seconds": 7.21,
+      "data": {
+        "job": {
+          "id": "119cf3a2-332e-4af9-9e9f-5da3cc8c985c",
+          "taskId": "18b2ebd4-ca4e-43a3-8ace-169e6d5f19c5",
+          "kind": "analyze",
+          "revision": 2,
+          "status": "succeeded",
+          "stage": "done",
+          "progress": 100,
+          "result": {
+            "appliedRevision": 3
+          },
+          "error": null,
+          "createdAt": "2026-12-13T07:52:25.203723Z",
+          "startedAt": "2026-12-13T07:52:25.206376Z",
+          "finishedAt": "2026-12-13T07:52:31.458255Z"
+        },
+        "task": {
+          "id": "18b2ebd4-ca4e-43a3-8ace-169e6d5f19c5",
+          "revision": 3,
+          "scenario": "poster",
+          "style": "fresh",
+          "rawText": "标题：校园科学讲座。地点：图书馆报告厅。主办方：校园科学社。正文：介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+          "fields": {
+            "title": "校园科学讲座",
+            "subtitle": "",
+            "body": "介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+            "time": "",
+            "location": "图书馆报告厅",
+            "organizer": "校园科学社"
+          },
+          "assetIds": [],
+          "templateId": "poster-fresh-v1",
+          "templateVersion": 1,
+          "analysis": {
+            "intentType": "event",
+            "summary": "已整理用户提供的信息，请核对内容和关键事实。",
+            "recommendedTemplateIds": [
+              "poster-fresh-v2"
+            ],
+            "fields": {
+              "title": "校园科学讲座",
+              "subtitle": "",
+              "body": "介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+              "time": "",
+              "location": "图书馆报告厅",
+              "organizer": "校园科学社"
+            },
+            "missingFields": [
+              "time"
+            ],
+            "questions": [
+              {
+                "field": "time",
+                "question": "活动什么时候举办？"
+              }
+            ],
+            "facts": [
+              {
+                "id": "location",
+                "kind": "location",
+                "value": "图书馆报告厅"
+              },
+              {
+                "id": "organizer",
+                "kind": "person",
+                "value": "校园科学社"
+              }
+            ],
+            "warnings": [
+              "根据原文活动线索调整了内容分类，请核对。"
+            ]
+          },
+          "analysisMode": "real",
+          "confirmedRevision": null,
+          "previewAssetId": null,
+          "previewRevision": null,
+          "phase": "needs_input",
+          "lastError": null,
+          "createdAt": "2026-12-13T07:52:25.184306Z",
+          "updatedAt": "2026-12-13T07:52:31.457533Z",
+          "userEditedFields": []
+        }
+      },
+      "issues": []
+    },
+    {
+      "case": "single_facts",
+      "seconds": 10.27,
+      "data": {
+        "job": {
+          "id": "6c3b81b7-3ab2-4704-9636-1cd351bf0bdc",
+          "taskId": "defcec58-4ac9-4706-afa2-ab14c4347386",
+          "kind": "analyze",
+          "revision": 2,
+          "status": "succeeded",
+          "stage": "done",
+          "progress": 100,
+          "result": {
+            "appliedRevision": 3
+          },
+          "error": null,
+          "createdAt": "2026-12-13T07:52:32.414018Z",
+          "startedAt": "2026-12-13T07:52:32.416440Z",
+          "finishedAt": "2026-12-13T07:52:42.138765Z"
+        },
+        "task": {
+          "id": "defcec58-4ac9-4706-afa2-ab14c4347386",
+          "revision": 3,
+          "scenario": "poster",
+          "style": "fresh",
+          "rawText": "标题：校园讲座。时间：2027年3月12日14:00。地点：图书馆报告厅。主办方：校园科学社。正文：主讲人：张三。报名费：20元。电话：13812345678。",
+          "fields": {
+            "title": "校园讲座",
+            "subtitle": "",
+            "body": "主讲人：张三。报名费：20元。电话：13812345678。",
+            "time": "2027年3月12日14:00",
+            "location": "图书馆报告厅",
+            "organizer": "校园科学社"
+          },
+          "assetIds": [],
+          "templateId": "poster-fresh-v1",
+          "templateVersion": 1,
+          "analysis": {
+            "intentType": "event",
+            "summary": "已整理用户提供的信息，请核对内容和关键事实。",
+            "recommendedTemplateIds": [],
+            "fields": {
+              "title": "校园讲座",
+              "subtitle": "",
+              "body": "主讲人：张三。报名费：20元。电话：13812345678。",
+              "time": "2027年3月12日14:00",
+              "location": "图书馆报告厅",
+              "organizer": "校园科学社"
+            },
+            "missingFields": [],
+            "questions": [],
+            "facts": [
+              {
+                "id": "time",
+                "kind": "time",
+                "value": "2027年3月12日14:00"
+              },
+              {
+                "id": "location",
+                "kind": "location",
+                "value": "图书馆报告厅"
+              },
+              {
+                "id": "organizer",
+                "kind": "person",
+                "value": "校园科学社"
+              },
+              {
+                "id": "amount-1",
+                "kind": "amount",
+                "value": "20元"
+              },
+              {
+                "id": "contact-2",
+                "kind": "contact",
+                "value": "13812345678"
+              },
+              {
+                "id": "input-2",
+                "kind": "person",
+                "value": "张三"
+              }
+            ],
+            "warnings": [
+              "部分模板推荐不可用，已移除，请核对可选模板。",
+              "根据原文活动线索调整了内容分类，请核对。"
+            ]
+          },
+          "analysisMode": "real",
+          "confirmedRevision": null,
+          "previewAssetId": null,
+          "previewRevision": null,
+          "phase": "needs_confirmation",
+          "lastError": null,
+          "createdAt": "2026-12-13T07:52:32.394633Z",
+          "updatedAt": "2026-12-13T07:52:42.138325Z",
+          "userEditedFields": []
+        }
+      },
+      "issues": []
+    },
+    {
+      "case": "plan_complete_6",
+      "seconds": 22.44,
+      "data": {
+        "http": 200,
+        "response": {
+          "id": "bebf8d45-ca3d-462c-8b8a-e26c2369a6cf",
+          "revision": 2,
+          "status": "needs_confirmation",
+          "rawText": "标题：校园科学讲座。时间：2027年3月12日14:00。地点：图书馆报告厅。主办方：校园科学社。正文：介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+          "scenario": "poster",
+          "style": "fresh",
+          "pageCount": 6,
+          "outline": [
+            {
+              "title": "校园科学讲座",
+              "body": "介绍讲座背景，"
+            },
+            {
+              "title": "分享科学阅读方法",
+              "body": "分享科学阅读方法，"
+            },
+            {
+              "title": "展示校园实践",
+              "body": "展示校园实践，"
+            },
+            {
+              "title": "讨论学习问题",
+              "body": "讨论学习问题，"
+            },
+            {
+              "title": "邀请同学交流",
+              "body": "邀请同学交流，"
+            },
+            {
+              "title": "感谢大家",
+              "body": "说明参与方式并感谢大家。"
+            }
+          ],
+          "plan": {
+            "title": "校园科学讲座",
+            "theme": {
+              "scenario": "poster",
+              "style": "fresh"
+            },
+            "pages": [
+              {
+                "index": 0,
+                "kind": "cover",
+                "title": "校园科学讲座",
+                "body": "介绍讲座背景，",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 1,
+                "kind": "content",
+                "title": "分享科学阅读方法",
+                "body": "分享科学阅读方法，",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 2,
+                "kind": "content",
+                "title": "展示校园实践",
+                "body": "展示校园实践，",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 3,
+                "kind": "content",
+                "title": "讨论学习问题",
+                "body": "讨论学习问题，",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 4,
+                "kind": "content",
+                "title": "邀请同学交流",
+                "body": "邀请同学交流，",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 5,
+                "kind": "closing",
+                "title": "感谢大家",
+                "body": "说明参与方式并感谢大家。",
+                "templateId": "poster-fresh-v2"
+              }
+            ],
+            "facts": [
+              {
+                "id": "time",
+                "kind": "time",
+                "value": "2027年3月12日14:00"
+              },
+              {
+                "id": "location",
+                "kind": "location",
+                "value": "图书馆报告厅"
+              },
+              {
+                "id": "organizer",
+                "kind": "person",
+                "value": "校园科学社"
+              }
+            ],
+            "warnings": [
+              "小模型生成内容可能不完整，请根据原文核对。",
+              "已按原文分配正文，请核对分页。"
+            ]
+          },
+          "missing": [],
+          "questions": [],
+          "analysisMode": "real",
+          "confirmedRevision": null,
+          "createdAt": "2026-12-13T07:52:42.691167+00:00",
+          "updatedAt": "2026-12-13T07:53:05.097158+00:00",
+          "lastError": null
+        }
+      },
+      "issues": []
+    },
+    {
+      "case": "plan_missing_6",
+      "seconds": 23.71,
+      "data": {
+        "http": 200,
+        "response": {
+          "id": "8ca8f1b3-dd1c-481f-baa8-199b82cfbd4c",
+          "revision": 2,
+          "status": "needs_input",
+          "rawText": "标题：校园科学讲座。地点：图书馆报告厅。主办方：校园科学社。正文：介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+          "scenario": "poster",
+          "style": "fresh",
+          "pageCount": 6,
+          "outline": [
+            {
+              "title": "校园科学讲座",
+              "body": "介绍讲座背景，"
+            },
+            {
+              "title": "分享科学阅读方法",
+              "body": "分享科学阅读方法，"
+            },
+            {
+              "title": "展示校园实践",
+              "body": "展示校园实践，"
+            },
+            {
+              "title": "讨论学习问题",
+              "body": "讨论学习问题，"
+            },
+            {
+              "title": "邀请同学交流",
+              "body": "邀请同学交流，"
+            },
+            {
+              "title": "感谢大家",
+              "body": "说明参与方式并感谢大家。"
+            }
+          ],
+          "plan": {
+            "title": "校园科学讲座",
+            "theme": {
+              "scenario": "poster",
+              "style": "fresh"
+            },
+            "pages": [
+              {
+                "index": 0,
+                "kind": "cover",
+                "title": "校园科学讲座",
+                "body": "介绍讲座背景，",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 1,
+                "kind": "content",
+                "title": "分享科学阅读方法",
+                "body": "分享科学阅读方法，",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 2,
+                "kind": "content",
+                "title": "展示校园实践",
+                "body": "展示校园实践，",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 3,
+                "kind": "content",
+                "title": "讨论学习问题",
+                "body": "讨论学习问题，",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 4,
+                "kind": "content",
+                "title": "邀请同学交流",
+                "body": "邀请同学交流，",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 5,
+                "kind": "closing",
+                "title": "感谢大家",
+                "body": "说明参与方式并感谢大家。",
+                "templateId": "poster-fresh-v2"
+              }
+            ],
+            "facts": [
+              {
+                "id": "location",
+                "kind": "location",
+                "value": "图书馆报告厅"
+              },
+              {
+                "id": "organizer",
+                "kind": "person",
+                "value": "校园科学社"
+              }
+            ],
+            "warnings": [
+              "小模型生成内容可能不完整，请根据原文核对。",
+              "已按原文分配正文，请核对分页。"
+            ]
+          },
+          "missing": [
+            "time"
+          ],
+          "questions": [
+            {
+              "field": "time",
+              "question": "活动时间是什么？"
+            }
+          ],
+          "analysisMode": "real",
+          "confirmedRevision": null,
+          "createdAt": "2026-12-13T07:53:05.110212+00:00",
+          "updatedAt": "2026-12-13T07:53:28.810616+00:00",
+          "lastError": null
+        }
+      },
+      "issues": []
+    },
+    {
+      "case": "plan_complete_extra",
+      "seconds": 21.25,
+      "data": {
+        "http": 200,
+        "response": {
+          "id": "bbeb793f-d464-4798-90c2-8125a7a575d5",
+          "revision": 2,
+          "status": "needs_confirmation",
+          "rawText": "标题：校园读书分享会。时间：2027年4月16日15:00。地点：图书馆二楼。主办方：阅读社。正文：说明活动背景，介绍推荐书目，分享阅读体会，讨论阅读方法，邀请同学交流，总结活动并感谢参与。",
+          "scenario": "poster",
+          "style": "fresh",
+          "pageCount": 6,
+          "outline": [
+            {
+              "title": "校园读书分享会",
+              "body": "2027年4月16日15:00，图书馆二楼。"
+            },
+            {
+              "title": "活动背景与推荐书目",
+              "body": "说明活动背景，介绍推荐书目，"
+            },
+            {
+              "title": "分享阅读体会与方法",
+              "body": "分享阅读体会，讨论阅读方法，"
+            },
+            {
+              "title": "邀请同学交流",
+              "body": "邀请同学交流，"
+            },
+            {
+              "title": "总结活动并感谢参与",
+              "body": "总结活动并感谢参与。"
+            },
+            {
+              "title": "校园读书分享会",
+              "body": "校园读书分享会。"
+            }
+          ],
+          "plan": {
+            "title": "校园读书分享会",
+            "theme": {
+              "scenario": "poster",
+              "style": "fresh"
+            },
+            "pages": [
+              {
+                "index": 0,
+                "kind": "cover",
+                "title": "校园读书分享会",
+                "body": "2027年4月16日15:00，图书馆二楼。",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 1,
+                "kind": "content",
+                "title": "活动背景与推荐书目",
+                "body": "说明活动背景，介绍推荐书目，",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 2,
+                "kind": "content",
+                "title": "分享阅读体会与方法",
+                "body": "分享阅读体会，讨论阅读方法，",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 3,
+                "kind": "content",
+                "title": "邀请同学交流",
+                "body": "邀请同学交流，",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 4,
+                "kind": "content",
+                "title": "总结活动并感谢参与",
+                "body": "总结活动并感谢参与。",
+                "templateId": "poster-fresh-v2"
+              },
+              {
+                "index": 5,
+                "kind": "closing",
+                "title": "校园读书分享会",
+                "body": "校园读书分享会。",
+                "templateId": "poster-fresh-v2"
+              }
+            ],
+            "facts": [
+              {
+                "id": "time",
+                "kind": "time",
+                "value": "2027年4月16日15:00"
+              },
+              {
+                "id": "location",
+                "kind": "location",
+                "value": "图书馆二楼"
+              },
+              {
+                "id": "organizer",
+                "kind": "person",
+                "value": "阅读社"
+              }
+            ],
+            "warnings": [
+              "小模型生成内容可能不完整，请根据原文核对。",
+              "已按原文分配正文，请核对分页。",
+              "已移除无法在原文定位的模型补写内容，请核对。"
+            ]
+          },
+          "missing": [],
+          "questions": [],
+          "analysisMode": "real",
+          "confirmedRevision": null,
+          "createdAt": "2026-12-13T07:53:28.821717+00:00",
+          "updatedAt": "2026-12-13T07:53:50.063569+00:00",
+          "lastError": null
+        }
+      },
+      "issues": []
+    },
+    {
+      "case": "overlong_input",
+      "http": 422,
+      "response": {
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "请求参数不符合要求",
+          "details": {
+            "fields": [
+              {
+                "field": "body.rawText",
+                "message": "此项输入不符合要求",
+                "type": "string_too_long"
+              }
+            ]
+          }
+        },
+        "requestId": "4f356146-1b11-4259-8f07-01b72c067a90"
+      },
+      "issues": []
+    },
+    {
+      "case": "template_capacity",
+      "data": {
+        "job": {
+          "id": "cd033973-95f4-49dd-aa6e-0a5b8e62e58c",
+          "taskId": "4f350b26-9dcd-4410-bc95-1766874e23f2",
+          "kind": "analyze",
+          "revision": 2,
+          "status": "failed",
+          "stage": "failed",
+          "progress": 100,
+          "result": null,
+          "error": {
+            "code": "TEXT_OVERFLOW",
+            "message": "文字超过模板容量，请精简内容或更换模板",
+            "details": {
+              "fields": [
+                {
+                  "field": "body",
+                  "actualChars": 161,
+                  "maxChars": 160,
+                  "message": "此字段超过模板字数上限"
+                }
+              ]
+            },
+            "retryable": false
+          },
+          "createdAt": "2026-12-13T07:53:50.092979Z",
+          "startedAt": "2026-12-13T07:53:50.095250Z",
+          "finishedAt": "2026-12-13T07:53:50.097217Z"
+        },
+        "task": {
+          "id": "4f350b26-9dcd-4410-bc95-1766874e23f2",
+          "revision": 2,
+          "scenario": "poster",
+          "style": "fresh",
+          "rawText": "标题：校园科学讲座。时间：2027年3月12日14:00。地点：图书馆报告厅。主办方：校园科学社。正文：介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+          "fields": {
+            "title": "",
+            "subtitle": "",
+            "body": "测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测测",
+            "time": "",
+            "location": "",
+            "organizer": ""
+          },
+          "assetIds": [],
+          "templateId": "poster-fresh-v1",
+          "templateVersion": 1,
+          "analysis": null,
+          "analysisMode": null,
+          "confirmedRevision": null,
+          "previewAssetId": null,
+          "previewRevision": null,
+          "phase": "failed",
+          "lastError": {
+            "code": "TEXT_OVERFLOW",
+            "message": "文字超过模板容量，请精简内容或更换模板",
+            "details": {
+              "fields": [
+                {
+                  "field": "body",
+                  "actualChars": 161,
+                  "maxChars": 160,
+                  "message": "此字段超过模板字数上限"
+                }
+              ]
+            },
+            "retryable": false
+          },
+          "createdAt": "2026-12-13T07:53:50.076821Z",
+          "updatedAt": "2026-12-13T07:53:50.097038Z",
+          "userEditedFields": [
+            "body"
+          ]
+        }
+      },
+      "issues": []
+    },
+    {
+      "case": "unreachable_model",
+      "seconds": 0.09,
+      "data": {
+        "job": {
+          "id": "c06ff155-d388-4336-a4d1-0caefe45f98d",
+          "taskId": "651b5121-ce2d-4bd0-a0e2-08c06047304f",
+          "kind": "analyze",
+          "revision": 2,
+          "status": "failed",
+          "stage": "failed",
+          "progress": 100,
+          "result": null,
+          "error": {
+            "code": "MODEL_UNAVAILABLE",
+            "message": "无法连接真实模型服务，请稍后重试",
+            "details": {},
+            "retryable": true
+          },
+          "createdAt": "2026-12-13T07:53:50.188813Z",
+          "startedAt": "2026-12-13T07:53:50.192093Z",
+          "finishedAt": "2026-12-13T07:53:50.237623Z"
+        },
+        "task": {
+          "id": "651b5121-ce2d-4bd0-a0e2-08c06047304f",
+          "revision": 2,
+          "scenario": "poster",
+          "style": "fresh",
+          "rawText": "标题：校园科学讲座。时间：2027年3月12日14:00。地点：图书馆报告厅。主办方：校园科学社。正文：介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+          "fields": {
+            "title": "",
+            "subtitle": "",
+            "body": "",
+            "time": "",
+            "location": "",
+            "organizer": ""
+          },
+          "assetIds": [],
+          "templateId": "poster-fresh-v1",
+          "templateVersion": 1,
+          "analysis": null,
+          "analysisMode": null,
+          "confirmedRevision": null,
+          "previewAssetId": null,
+          "previewRevision": null,
+          "phase": "failed",
+          "lastError": {
+            "code": "MODEL_UNAVAILABLE",
+            "message": "无法连接真实模型服务，请稍后重试",
+            "details": {},
+            "retryable": true
+          },
+          "createdAt": "2026-12-13T07:53:50.173739Z",
+          "updatedAt": "2026-12-13T07:53:50.237238Z",
+          "userEditedFields": []
+        }
+      },
+      "issues": []
+    },
+    {
+      "case": "retry_after_endpoint_restored",
+      "seconds": 8.21,
+      "data": {
+        "job": {
+          "id": "5819a31b-fff6-425a-9d9a-64c972bc2e8a",
+          "taskId": "651b5121-ce2d-4bd0-a0e2-08c06047304f",
+          "kind": "analyze",
+          "revision": 2,
+          "status": "succeeded",
+          "stage": "done",
+          "progress": 100,
+          "result": {
+            "appliedRevision": 3
+          },
+          "error": null,
+          "createdAt": "2026-12-13T07:53:50.270491Z",
+          "startedAt": "2026-12-13T07:53:50.273230Z",
+          "finishedAt": "2026-12-13T07:53:58.185658Z"
+        },
+        "task": {
+          "id": "651b5121-ce2d-4bd0-a0e2-08c06047304f",
+          "revision": 3,
+          "scenario": "poster",
+          "style": "fresh",
+          "rawText": "标题：校园科学讲座。时间：2027年3月12日14:00。地点：图书馆报告厅。主办方：校园科学社。正文：介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+          "fields": {
+            "title": "校园科学讲座",
+            "subtitle": "",
+            "body": "介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+            "time": "2027年3月12日14:00",
+            "location": "图书馆报告厅",
+            "organizer": "校园科学社"
+          },
+          "assetIds": [],
+          "templateId": "poster-fresh-v1",
+          "templateVersion": 1,
+          "analysis": {
+            "intentType": "event",
+            "summary": "已整理用户提供的信息，请核对内容和关键事实。",
+            "recommendedTemplateIds": [
+              "poster-fresh-v2"
+            ],
+            "fields": {
+              "title": "校园科学讲座",
+              "subtitle": "",
+              "body": "介绍讲座背景，分享科学阅读方法，展示校园实践，讨论学习问题，邀请同学交流，说明参与方式并感谢大家。",
+              "time": "2027年3月12日14:00",
+              "location": "图书馆报告厅",
+              "organizer": "校园科学社"
+            },
+            "missingFields": [],
+            "questions": [],
+            "facts": [
+              {
+                "id": "time",
+                "kind": "time",
+                "value": "2027年3月12日14:00"
+              },
+              {
+                "id": "location",
+                "kind": "location",
+                "value": "图书馆报告厅"
+              },
+              {
+                "id": "organizer",
+                "kind": "person",
+                "value": "校园科学社"
+              }
+            ],
+            "warnings": [
+              "模型摘要未通过事实核验，已使用提示语，请核对内容。"
+            ]
+          },
+          "analysisMode": "real",
+          "confirmedRevision": null,
+          "previewAssetId": null,
+          "previewRevision": null,
+          "phase": "needs_confirmation",
+          "lastError": null,
+          "createdAt": "2026-12-13T07:53:50.173739Z",
+          "updatedAt": "2026-12-13T07:53:58.185207Z",
+          "userEditedFields": []
+        }
+      },
+      "issues": []
+    }
+  ]
+}
