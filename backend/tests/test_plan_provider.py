@@ -99,6 +99,9 @@ def test_six_page_request_uses_schema_and_independent_budget(plan_input, result,
     assert calls[0]["max_tokens"] == 4096
     assert calls[0]["reasoning_effort"] == "none"
     assert calls[0]["response_format"]["type"] == "json_schema"
+    schema = calls[0]["response_format"]["json_schema"]["schema"]
+    pages = schema["$defs"]["PlanDocument"]["properties"]["pages"]
+    assert pages["minItems"] == pages["maxItems"] == 6
 
 
 @pytest.mark.parametrize(
@@ -163,6 +166,24 @@ def test_explicit_outline_is_not_silently_dropped(plan_input, result, settings):
     result["plan"]["pages"][2]["title"] = "其他主题"
     with pytest.raises(ApiError):
         invoke(plan_input, settings, lambda _: httpx.Response(200, json=envelope(result)))
+
+
+def test_2b_removes_only_unverifiable_body_and_preserves_source(plan_input, result, settings):
+    local = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M"})
+    original = plan_input["rawText"]
+    result["plan"]["pages"][1]["body"] = "欢迎参加。额外编造的活动。"
+    out = invoke(plan_input, local, lambda _: httpx.Response(200, json=envelope(result)))
+    assert out["plan"]["pages"][1]["body"] == "欢迎参加。"
+    assert any("模型补写" in warning for warning in out["plan"]["warnings"])
+    assert plan_input["rawText"] == original
+
+
+def test_2b_refuses_body_without_verifiable_text_or_title(plan_input, result, settings):
+    local = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M"})
+    result["plan"]["pages"][1]["body"] = "虚构内容。"
+    result["plan"]["pages"][1]["title"] = "未知内容"
+    with pytest.raises(ApiError):
+        invoke(plan_input, local, lambda _: httpx.Response(200, json=envelope(result)))
 
 
 def test_missing_time_is_returned_for_service(plan_input, result, settings):
@@ -233,3 +254,14 @@ def test_retry_budget_is_separate_and_bounded(plan_input, settings):
         invoke(plan_input, retry_settings, handler)
     assert exc.value.code == "PLAN_GENERATION_FAILED"
     assert len(calls) == 2
+
+
+def test_small_model_missing_fact_is_asked_not_invented(plan_input, result, settings):
+    settings = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M"})
+    plan_input["rawText"] = plan_input["rawText"].replace("时间：周六14:00。", "")
+    result["plan"]["facts"] = [fact for fact in result["plan"]["facts"] if fact["id"] != "time"]
+    actual = invoke(plan_input, settings, lambda req: httpx.Response(200, json=envelope(result)))
+    assert "time" in actual["missing"]
+    assert any(question["field"] == "time" for question in actual["questions"])
+    assert not any(fact["id"] == "time" for fact in actual["plan"]["facts"])
+    assert any("重复" in warning for warning in actual["plan"]["warnings"])

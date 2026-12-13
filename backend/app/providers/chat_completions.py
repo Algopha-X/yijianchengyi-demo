@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from app.config import Settings
 from app.errors import ApiError
 from app.models.analysis import Analysis
+from app.providers.facts import infer_intent
 from app.providers.validation import (
     candidates,
     conflicting_labeled_values,
@@ -36,6 +37,12 @@ LOCAL_FACT_PROMPT = """
 金额必须是实际费用、价格或款项，普通数字、书名和数量不是金额。
 人名需确有具体人名；无法判断时不要猜测，facts 可为空数组。
 正文中如果明确包含姓名、时间、地点、金额或联系方式，仍须保留这些事实原文。
+"""
+
+SMALL_MODEL_INTENT_PROMPT = """
+分类时：面向未来或邀请参加的讲座、报名、活动是 event，即使时间缺失也不能当作 record。
+record 只用于明确已经发生的回顾、记录或总结；公告通知是 announcement。
+无法判断时不要把缺失事实补成虚构内容。
 """
 
 SAFE_SUMMARY = "已整理用户提供的信息，请核对内容和关键事实。"
@@ -64,7 +71,9 @@ def _context_limit_response(response: httpx.Response) -> bool:
         return False
     error = body.get("error") if isinstance(body, dict) else None
     message = error.get("message") if isinstance(error, dict) else error
-    return isinstance(message, str) and "prompt is longer than the context length" in message.lower()
+    return (
+        isinstance(message, str) and "prompt is longer than the context length" in message.lower()
+    )
 
 
 def _validate_local_result(payload, task, templates, selected_template):
@@ -85,7 +94,9 @@ def _validate_local_result(payload, task, templates, selected_template):
             if valid != recommendations:
                 payload = copy.deepcopy(payload)
                 payload["recommendedTemplateIds"] = valid
-                payload["warnings"] = ["部分模板推荐不可用，已移除，请核对可选模板。", *warnings][:20]
+                payload["warnings"] = ["部分模板推荐不可用，已移除，请核对可选模板。", *warnings][
+                    :20
+                ]
     try:
         return validate_analysis(payload, task, templates, selected_template)
     except ValueError as error:
@@ -118,21 +129,32 @@ def _validate_local_result(payload, task, templates, selected_template):
             if key in kinds and previous.get(key) and previous[key] != current[key].strip()
         }
         candidate["facts"] = [
-            fact for fact in candidate["facts"]
+            fact
+            for fact in candidate["facts"]
             if (fact["kind"], fact["value"].strip()) not in stale
             or (fact["kind"], fact["value"].strip()) in protected_pairs
         ]
         candidate["warnings"] = ["模型结果与用户修改不一致，已保留用户修改，请核对全部内容。"]
     elif reason == "原文中存在冲突字段，请留空并由用户确认":
         edited = set(task.get("userEditedFields", []))
-        conflicts = {key: values for key, values in conflicting_labeled_values(task).items() if key not in edited}
+        conflicts = {
+            key: values
+            for key, values in conflicting_labeled_values(task).items()
+            if key not in edited
+        }
         kinds = {"time": "time", "location": "location", "organizer": "person"}
-        stale = {(kinds[key], value) for key, values in conflicts.items() if key in kinds for value in values}
+        stale = {
+            (kinds[key], value)
+            for key, values in conflicts.items()
+            if key in kinds
+            for value in values
+        }
         for key in conflicts:
             candidate["fields"][key] = ""
         remaining = "\n".join(candidate["fields"].values())
         candidate["facts"] = [
-            fact for fact in candidate["facts"]
+            fact
+            for fact in candidate["facts"]
             if (fact["kind"], fact["value"].strip()) not in stale
             or fact["value"].strip() in remaining
         ]
@@ -196,9 +218,15 @@ class ChatCompletionsProvider:
             "candidateTemplates": [_template_input(template) for template in available],
             "selectedTemplate": _template_input(selected_template) if selected_template else None,
         }
+        system_prompt = SYSTEM_PROMPT + (LOCAL_FACT_PROMPT if settings.llm_local_structured else "")
+        if settings.llm_local_structured and settings.llm_model.startswith("qwen3.5:2b"):
+            system_prompt += SMALL_MODEL_INTENT_PROMPT
         messages = [
-            {"role": "system", "content": SYSTEM_PROMPT + (LOCAL_FACT_PROMPT if settings.llm_local_structured else "")},
-            {"role": "user", "content": json.dumps(provider_input, ensure_ascii=False, separators=(",", ":"))},
+            {"role": "system", "content": system_prompt},
+            {
+                "role": "user",
+                "content": json.dumps(provider_input, ensure_ascii=False, separators=(",", ":")),
+            },
         ]
         response_format = {"type": "json_object"}
         if settings.llm_local_structured:
@@ -232,7 +260,8 @@ class ChatCompletionsProvider:
                             "temperature": 0,
                             "max_tokens": (
                                 settings.llm_local_max_tokens
-                                if settings.llm_local_structured else 4096
+                                if settings.llm_local_structured
+                                else 4096
                             ),
                             "response_format": response_format,
                         }
@@ -264,7 +293,8 @@ class ChatCompletionsProvider:
                     raise ApiError(503, "MODEL_UNAVAILABLE", "真实模型服务繁忙，请稍后重试")
                 if _context_limit_response(response):
                     raise ApiError(
-                        503, "MODEL_UNAVAILABLE",
+                        503,
+                        "MODEL_UNAVAILABLE",
                         "真实模型上下文容量不足，请精简输入或联系维护者调整模型配置；草稿已保留",
                     )
                 if response.status_code != 200:
@@ -287,6 +317,19 @@ class ChatCompletionsProvider:
                     payload = json.loads(
                         content, object_pairs_hook=_unique_object, parse_constant=_reject_constant
                     )
+                    if (
+                        settings.llm_local_structured
+                        and settings.llm_model.startswith("qwen3.5:2b")
+                        and isinstance(payload, dict)
+                        and payload.get("intentType") != "event"
+                        and infer_intent(task["rawText"]) == "event"
+                        and isinstance(payload.get("warnings"), list)
+                    ):
+                        payload["intentType"] = "event"
+                        payload["warnings"] = [
+                            "根据原文活动线索调整了内容分类，请核对。",
+                            *payload["warnings"],
+                        ][:20]
                     if settings.llm_local_structured:
                         return _validate_local_result(payload, task, templates, selected_template)
                     return validate_analysis(payload, task, templates, selected_template)
