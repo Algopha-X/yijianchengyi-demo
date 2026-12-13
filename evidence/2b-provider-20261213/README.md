@@ -1,5 +1,7 @@
 # 2B Provider 本机复测
 
+本目录是修复前的历史记录；最新复测见 `evidence/2b-provider-20261213-final/`。
+
 - 测试代码：`71732abf814c0cb529975f806a4c9fe99953f7d6`；基线：`a2fd014ae436cf5c33e0e86118d49f77b6b9b469`。
 - 环境：Mac M1、16 GB，Ollama 0.40.19，`qwen3.5:2b-q4_K_M`（模型 digest 前缀 `1e2d21a4f03a`）。
 - 后端 `real`，关闭 Mock 回退；测试客户端使用隔离数据库，调用本机真实 Ollama。输入均为合成样例。
