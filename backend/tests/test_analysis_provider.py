@@ -115,6 +115,7 @@ def test_small_model_event_misclassification_keeps_missing_time(task, template, 
         task, template, settings, lambda _: httpx.Response(200, json=output_envelope(result))
     )
     assert output["intentType"] == "event"
+    assert output["summary"] == "已整理用户提供的信息，请核对内容和关键事实。"
     assert "time" in output["missingFields"]
 
 

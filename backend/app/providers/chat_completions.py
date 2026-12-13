@@ -326,6 +326,8 @@ class ChatCompletionsProvider:
                         and isinstance(payload.get("warnings"), list)
                     ):
                         payload["intentType"] = "event"
+                        # The old summary may describe the rejected classification as fact.
+                        payload["summary"] = "已整理用户提供的信息，请核对内容和关键事实。"
                         payload["warnings"] = [
                             "根据原文活动线索调整了内容分类，请核对。",
                             *payload["warnings"],

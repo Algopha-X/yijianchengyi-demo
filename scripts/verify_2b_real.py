@@ -156,6 +156,8 @@ def issues_for(name, data):
         if job["status"] != "succeeded" or task.get("analysisMode") != "real":
             return ["真实分析未成功"]
         analysis = task["analysis"]
+        if "回顾" in analysis.get("summary", "") and "回顾" not in task["rawText"]:
+            issues.append("摘要无依据地称为回顾")
         if name == "single_missing":
             if "time" not in analysis["missingFields"]:
                 issues.append("缺少时间追问")
@@ -195,6 +197,10 @@ def issues_for(name, data):
             issues.append("追问与缺失字段不一致")
         if name == "plan_complete_6" and response.get("missing"):
             issues.append("完整资料被错误标为缺失")
+        if name == "plan_complete_6" and "说明参与方式" not in "".join(
+            page["body"] for page in response["plan"]["pages"]
+        ):
+            issues.append("六页正文遗漏原稿中的参与方式说明")
         if name == "plan_missing_6" and response.get("missing") != ["time"]:
             issues.append("缺失项不是仅时间")
     return issues
