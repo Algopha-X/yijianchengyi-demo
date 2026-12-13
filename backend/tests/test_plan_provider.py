@@ -265,3 +265,33 @@ def test_small_model_missing_fact_is_asked_not_invented(plan_input, result, sett
     assert any(question["field"] == "time" for question in actual["questions"])
     assert not any(fact["id"] == "time" for fact in actual["plan"]["facts"])
     assert any("重复" in warning for warning in actual["plan"]["warnings"])
+
+
+def test_small_model_repartitions_labeled_original_without_omission(plan_input, result, settings):
+    settings = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M"})
+    source = "讲座背景，阅读方法，校园实践，学习问题，同学交流，参与方式并感谢大家。"
+    plan_input["rawText"] = plan_input["rawText"].replace("欢迎参加。", source)
+    titles = ["科学讲座", "阅读方法", "校园实践", "学习问题", "同学交流", "感谢大家"]
+    for page, title in zip(result["plan"]["pages"], titles, strict=True):
+        page["title"] = title
+        page["body"] = "讲座背景。"
+    actual = invoke(plan_input, settings, lambda req: httpx.Response(200, json=envelope(result)))
+    bodies = [page["body"] for page in actual["plan"]["pages"]]
+    assert "".join(bodies) == source
+    assert len(set(bodies[1:5])) == 4
+    assert any("按原文分配" in warning for warning in actual["plan"]["warnings"])
+
+
+def test_small_model_does_not_repartition_ambiguous_title(plan_input, result, settings):
+    settings = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M"})
+    source = "背景介绍，科学阅读，科学阅读，校园实践，同学交流，感谢大家。"
+    plan_input["rawText"] = plan_input["rawText"].replace("欢迎参加。", source)
+    titles = ["科学讲座", "科学阅读", "科学阅读", "校园实践", "同学交流", "感谢大家"]
+    for page, title in zip(result["plan"]["pages"], titles, strict=True):
+        page["title"] = title
+        page["body"] = "背景介绍。"
+    actual = invoke(plan_input, settings, lambda req: httpx.Response(200, json=envelope(result)))
+    assert all(page["body"] == "背景介绍。" for page in actual["plan"]["pages"])
+    assert any("重复" in warning for warning in actual["plan"]["warnings"])
+    assert "body" in actual["missing"]
+    assert any(question["field"] == "body" for question in actual["questions"])

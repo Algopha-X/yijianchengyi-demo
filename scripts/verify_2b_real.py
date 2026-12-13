@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import tempfile
 import time
 from pathlib import Path
@@ -185,6 +186,22 @@ def issues_for(name, data):
             return ["真实规划未成功"]
         if len(response["plan"]["pages"]) != 6:
             issues.append("页数不为6")
+        pages = response["plan"]["pages"]
+        if len({page["templateId"] for page in pages}) != 1:
+            issues.append("整套模板不一致")
+        fact_values = {fact["value"] for fact in response["plan"]["facts"]}
+        for value in ("图书馆报告厅", "校园科学社"):
+            if value not in fact_values:
+                issues.append("关键事实遗漏：" + value)
+        if name == "plan_complete_6" and "2027年3月12日14:00" not in fact_values:
+            issues.append("关键事实遗漏：时间")
+        source_body = response["rawText"].split("正文：", 1)[-1]
+        fragments = [
+            part.strip() for part in re.split(r"[，,。；;！？!?\n]+", source_body) if part.strip()
+        ]
+        for fragment in fragments:
+            if not any(fragment in page["body"] for page in pages):
+                issues.append("正文遗漏原文片段：" + fragment)
         content_bodies = [
             p["body"].strip() for p in response["plan"]["pages"] if p["kind"] == "content"
         ]
@@ -197,10 +214,6 @@ def issues_for(name, data):
             issues.append("追问与缺失字段不一致")
         if name == "plan_complete_6" and response.get("missing"):
             issues.append("完整资料被错误标为缺失")
-        if name == "plan_complete_6" and "说明参与方式" not in "".join(
-            page["body"] for page in response["plan"]["pages"]
-        ):
-            issues.append("六页正文遗漏原稿中的参与方式说明")
         if name == "plan_missing_6" and response.get("missing") != ["time"]:
             issues.append("缺失项不是仅时间")
     return issues
@@ -329,6 +342,37 @@ def run():
                 "issues": [] if ok else ["断连未明确失败或原稿丢失"],
             }
         )
+        if ok:
+            # Simulate the endpoint becoming available without touching the user's Ollama process.
+            restored = config(
+                failure_dir, os.environ.get("YCY_OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1")
+            )
+            offline.app.state.settings = restored
+            offline.app.state.studio.settings = restored
+            original = failure["task"]
+            start = time.monotonic()
+            retry = offline.post(
+                "/api/tasks/" + original["id"] + "/analyze",
+                json={"expectedRevision": original["revision"]},
+                headers={"Idempotency-Key": str(uuid4())},
+            )
+            retry.raise_for_status()
+            retried_job = job_wait(offline, retry.json())
+            retried_task = offline.get("/api/tasks/" + original["id"])
+            retried_task.raise_for_status()
+            recovered = retried_task.json()
+            records.append(
+                {
+                    "case": "retry_after_endpoint_restored",
+                    "seconds": round(time.monotonic() - start, 2),
+                    "data": {"job": retried_job, "task": recovered},
+                    "issues": []
+                    if retried_job["status"] == "succeeded"
+                    and recovered["rawText"] == COMPLETE
+                    and recovered.get("analysisMode") == "real"
+                    else ["恢复连接后重试失败、原稿变化或模式异常"],
+                }
+            )
     (output / "results.json").write_text(
         json.dumps(
             {
