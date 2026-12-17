@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi import Path as PathParam
 from fastapi.responses import FileResponse
 
@@ -32,9 +32,9 @@ def _template_not_found(template_id: str) -> ApiError:
     return ApiError(404, "NOT_FOUND", "未找到模板", {"templateId": template_id})
 
 
-def catalog_dependency() -> TemplateCatalog:
+def catalog_dependency(request: Request) -> TemplateCatalog:
     try:
-        return get_template_catalog()
+        return get_template_catalog(request.app.state.settings.data_dir / "template-previews")
     except TemplateValidationError as exc:
         raise _catalog_unavailable(exc) from exc
 

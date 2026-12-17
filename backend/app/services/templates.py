@@ -362,9 +362,11 @@ class TemplateCatalog:
         self,
         template_dir: Path = PROJECT_ROOT / "templates",
         thumbnail_dir: Path = PROJECT_ROOT / "data/template-previews",
+        bundled_previews: Path | None = None,
     ) -> None:
         self.template_dir = template_dir
         self.thumbnail_dir = thumbnail_dir
+        self.bundled_previews = bundled_previews
         loaded = load_templates(template_dir)
         self._templates = {template["id"]: template for template in loaded}
         self._latest = latest_templates(loaded)
@@ -403,15 +405,21 @@ class TemplateCatalog:
 
     def get_thumbnail(self, template_id: str) -> tuple[Path, str]:
         self.get_template(template_id)
-        thumbnail_root = self.thumbnail_dir.resolve()
-        for suffix, media_type in THUMBNAIL_SUFFIXES:
-            candidate = (thumbnail_root / f"{template_id}{suffix}").resolve()
-            _require(candidate.is_relative_to(thumbnail_root), "模板缩略图路径不安全")
-            if candidate.is_file():
-                return candidate, media_type
+        for directory in (self.thumbnail_dir, self.bundled_previews):
+            if directory is None:
+                continue
+            thumbnail_root = directory.resolve()
+            for suffix, media_type in THUMBNAIL_SUFFIXES:
+                candidate = (thumbnail_root / f"{template_id}{suffix}").resolve()
+                _require(candidate.is_relative_to(thumbnail_root), "模板缩略图路径不安全")
+                if candidate.is_file():
+                    return candidate, media_type
         raise ThumbnailNotFoundError(template_id)
 
 
 @lru_cache(maxsize=1)
-def get_template_catalog() -> TemplateCatalog:
-    return TemplateCatalog()
+def get_template_catalog(thumbnail_dir: Path = PROJECT_ROOT / "data/template-previews") -> TemplateCatalog:
+    return TemplateCatalog(
+        thumbnail_dir=thumbnail_dir,
+        bundled_previews=PROJECT_ROOT / "assets/template-previews",
+    )

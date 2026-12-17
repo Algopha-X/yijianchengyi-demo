@@ -304,7 +304,7 @@ def test_invalid_template_catalog_is_a_public_503():
 
 
 def test_catalog_construction_failure_is_a_public_503(monkeypatch):
-    def fail():
+    def fail(_thumbnail_dir):
         raise TemplateValidationError("模板目录中没有任何模板")
 
     monkeypatch.setattr("app.api.templates.get_template_catalog", fail)

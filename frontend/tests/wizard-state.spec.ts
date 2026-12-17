@@ -279,11 +279,18 @@ describe('整套演示向导状态与恢复', () => {
       activeJob: { id: 'job-1', taskId: 'page-1', kind: 'render', revision: 2, status: 'running', stage: 'rendering',
         progress: 40, result: null, error: null, createdAt: stamp, startedAt: stamp, finishedAt: null } })
     const rendering = makeProject({ pages: [page], summary: { total: 1, fresh: 0, rendering: 1, failed: 0, needsConfirmation: 0, exportable: false } })
-    mock.projects.detail.mockResolvedValueOnce(rendering).mockRejectedValueOnce(new ApiError(0, 'NETWORK_ERROR', '读取失败'))
+    mock.projects.detail.mockResolvedValueOnce(rendering).mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', '读取失败'))
     const wizard = harness()
     await wizard.load('plan-1', 'project-1')
     expect(wizard.polling.value).toBe(true)
     await vi.advanceTimersByTimeAsync(1500)
+    expect(wizard.polling.value).toBe(true)
+    expect(wizard.pollFailed.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(wizard.polling.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(mock.projects.detail).toHaveBeenCalledTimes(4)
+    expect(wizard.pollFailed.value).toBe(true)
     expect(wizard.project.value?.id).toBe('project-1')
     expect(wizard.project.value?.pages[0].activeJob?.id).toBe('job-1')
     expect(wizard.polling.value).toBe(false)
@@ -292,7 +299,68 @@ describe('整套演示向导状态与恢复', () => {
     await wizard.refreshProject()
     expect(wizard.project.value?.summary.exportable).toBe(true)
     expect(wizard.error.value).toBe('')
+    expect(wizard.notice.value).toBe('')
+    expect(wizard.pollFailed.value).toBe(false)
     expect(mock.projects.fromPlan).not.toHaveBeenCalled()
+  })
+
+  it('shows a manual refresh failure for idle projects and preserves the last result', async () => {
+    mock.plans.detail.mockResolvedValue(confirmedPlan())
+    const wizard = harness()
+    await wizard.load('plan-1', 'project-1')
+    mock.projects.detail.mockRejectedValueOnce(new ApiError(0, 'NETWORK_ERROR', '进度读取失败'))
+    await wizard.refreshProject()
+    expect(wizard.error.value).toBe('进度读取失败')
+    expect(wizard.project.value?.id).toBe('project-1')
+    expect(wizard.polling.value).toBe(false)
+    expect(wizard.pollFailed.value).toBe(true)
+    await wizard.resumePolling()
+    expect(wizard.error.value).toBe('')
+    expect(wizard.canExport.value).toBe(true)
+  })
+
+  it('ignores a late progress response after a newer refresh', async () => {
+    mock.plans.detail.mockResolvedValue(confirmedPlan())
+    const wizard = harness()
+    await wizard.load('plan-1', 'project-1')
+    const pending = deferred<Project>()
+    mock.projects.detail.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(makeProject({ revision: 5 }))
+    const earlier = wizard.refreshProject()
+    await wizard.refreshProject()
+    pending.resolve(makeProject({ revision: 4 }))
+    await earlier
+    expect(wizard.project.value?.revision).toBe(5)
+  })
+
+  it('keeps the edited outline when replacing the source is cancelled', async () => {
+    const wizard = harness()
+    await wizard.load('plan-1')
+    wizard.outline.value[0].title = '新封面'
+    wizard.rawText.value += '新增资料。'
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await wizard.generate()
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(wizard.outline.value[0].title).toBe('新封面')
+    expect(mock.plans.patch).not.toHaveBeenCalled()
+    expect(mock.plans.generate).not.toHaveBeenCalled()
+    expect(wizard.busy.value).toBe('')
+  })
+
+  it('treats a missing theme as the displayed modern default and shows the selected download format', async () => {
+    mock.plans.detail.mockResolvedValue(confirmedPlan({ style: null }))
+    const wizard = harness()
+    await wizard.load('plan-1', 'project-1')
+    expect(wizard.dirty.value).toBe(false)
+    expect(wizard.canExport.value).toBe(true)
+    const pending = deferred<{ pages: number }>()
+    mock.projects.exportPdf.mockReturnValueOnce(pending.promise)
+    const download = wizard.download('pdf')
+    expect(wizard.busy.value).toBe('export-pdf')
+    expect(wizard.canExport.value).toBe(false)
+    pending.resolve({ pages: 1 })
+    await download
+    expect(wizard.notice.value).toContain('PDF')
+    expect(wizard.canExport.value).toBe(true)
   })
 
   it('keeps real mode and its server draft after a provider failure without falling back to mock', async () => {
