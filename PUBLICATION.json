@@ -173,7 +173,7 @@
     ".gitignore": "c1796fe95406a1ad2282b4d90d3974d56a1c0fae62fee08d09de8ec98fe1548b",
     "Dockerfile": "a981baddd6955023ff1adc10c99855a293155852fe3a5932a60064cd5290c8a1",
     "NOTICE.md": "16b637f558497bd47be25265509b15567f286aafd1ca4d7dd33ff15f84c31d9e",
-    "README.md": "8e8d4fe25e68ee0f0f79828e8fb162f7645cbfc40d714ed9ced24ae78c01cb78",
+    "README.md": "981c1ab5a528c5809cdc3db8bfe008af87179ce2505175334cd033250fca9991",
     "assets/fonts/NotoSansSC-VF.ttf": "d68bafcb48a2707749396aa12bbbd833cb70401f3a9a689fd2902c7e0d295964",
     "assets/fonts/OFL.txt": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
     "assets/fonts/SOURCE.md": "69eb6a4255d88a13b1850d79848d2528bc7f41aaf163fbd57ed7fabaa4b09931",
@@ -438,7 +438,10 @@
     "evidence/2b-provider-20261213-final/README.md": "29c9cd5cd49924eb712ee5b2607cc3071c17864a4ab4390b171495b048dc16e8",
     "scripts/verify_2b_real.py": "02c802c5af5c972f3c02f2f70e149bcafe0a60bc890f128d9cf1cca5ca721703",
     "frontend/src/components/CreatorProgress.vue": "9a41032802e1346e754e9cc373390c65a5c62c0027381851014b302065c3db2a",
-    "frontend/tests/creator-progress.spec.ts": "7ef0cd3f52c4d921028e54fd4d4fbb0725ea074be53bbc4d60e05bc5c720ff0f"
+    "frontend/tests/creator-progress.spec.ts": "7ef0cd3f52c4d921028e54fd4d4fbb0725ea074be53bbc4d60e05bc5c720ff0f",
+    "00-开始调试.txt": "a260907cd30530e549dcd9a79f81fc1c2baa2c03fef885a204c9a50a93fab9ed",
+    "01-模板社区与工作台-Agent.txt": "a454f934105c7df4c3e61ce610ffbdac23cc107d50cc35d7bd57798054606e02",
+    "02-高级编辑与导出-Agent.txt": "38cae8a4d0d9010464dbdf4448ff7c6ae1c60865256e4da46ef61f556f955699"
   },
   "publicationAdjustments": [
     {
@@ -614,23 +617,18 @@
   },
   "currentPublication": {
     "checkedDateAsiaShanghai": "2026-12-19",
-    "basisCommit": "d1abbcc998ef4c6dc23badef72dadf7d0b5ac1b4",
-    "workingFeatureChanges": "单页分析等待和模板引导、只读查询恢复、CPU2 精简模式回归，复验见 docs/CPU2-REVIEW.md",
+    "basisCommit": "980f60c2e74e97b348fc2066e64ed6c7e793daa4",
+    "workingFeatureChanges": "在 CPU2 候选分支补充调试入口和两份分工，应用与测试代码沿用 980f60c。",
     "changedFiles": [
+      "00-开始调试.txt",
+      "01-模板社区与工作台-Agent.txt",
+      "02-高级编辑与导出-Agent.txt",
       "PUBLICATION.json",
-      "README.md",
-      "backend/tests/test_plan_provider.py",
-      "docs/CPU2-REVIEW.md",
-      "frontend/src/components/CreatorProgress.vue",
-      "frontend/src/composables/useCreator.ts",
-      "frontend/src/pages/CreatePage.vue",
-      "frontend/tests/creator-progress.spec.ts",
-      "frontend/tests/model-fallback.spec.ts",
-      "tests/e2e/test_demo_browser.py"
+      "README.md"
     ],
-    "textAndFontEntries": 271,
+    "textAndFontEntries": 274,
     "supplementalBinaryEntries": 19,
-    "note": "Local candidate. No production deployment or independent acceptance claimed."
+    "note": "GitHub debug branch. No production deployment or independent acceptance claimed."
   },
   "previousPublicationRecord": {
     "checkedDateAsiaShanghai": "2026-12-10",

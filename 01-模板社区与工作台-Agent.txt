@@ -1,0 +1,15 @@
+你负责《一键成艺》的模板社区和模板工作台 Debug。请直接检查源码、运行测试、用浏览器复现、保守修复并补回归。只做此模块，不承担文档整理。
+
+从 GitHub 的 fix/cpu2-delivery-1219 分支建立独立工作区，保留 980f60c 的修复。使用个人 fix/community-debug 分支。先读仓库根目录的《00-开始调试.txt》及源码 docs/community-proposal/ACCEPTANCE.md。使用本机临时数据库、两个测试用户和虚构模板，模型用 Mock。
+
+优先检查 P0，防止保存错草稿或丢改动
+1. 先建名称、颜色明显不同的 A、B 两个草稿。由链接打开 A，保持工作台组件不卸载，依次通过界面路由、浏览器前进后退、刷新切换草稿。测试初次获取延迟或失败后重试。对照 URL 的 draftId、选中项、编辑内容、预览和保存请求中的 ID、版本号。先查 TemplateWorkbenchPage.vue 中 load、activateDraft、openDraft 对查询参数变化的处理。若界面无法触发某种切换，说明实际可达路径。
+2. 修改 A 未保存时尝试跳转 B。已存在的切换保护要生效，不能静默丢失或写入 B。另用两标签页同时打开 A 并分别保存，后保存者应获得版本冲突提示，不得覆盖已保存版本。验证刷新列表、试填图片和预览不会串到另一草稿。
+
+再查 P1，社区复制与权限
+3. 分别测未登录、允许复制、仅可查看、账号受限。核对 401、COPY_FORBIDDEN 和其他 403 的界面区别，不得把账号受限误报为模板禁止复制。复制成功要打开正确副本，原件保持不变。
+4. 模拟服务端已创建副本但第一次响应丢失。重试应沿用同一次请求的幂等键和请求体，只生成一个副本。再测切换模板后的新操作。查 CommunityPage.vue 的 copyAttempts 生命周期。独立再次复制的预期以现有接口约定为准，不擅改业务规则。
+
+优先修改 frontend/src/pages/CommunityPage.vue、TemplateWorkbenchPage.vue、frontend/src/api/community.ts，补 frontend/tests/community.spec.ts。若确实是服务端问题，仅改 backend/app/services/template_workbench.py、backend/app/api/template_workbench_v2.py 及对应测试。不得改编辑器、全局路由和共享契约。
+
+在 frontend 目录运行 npm run test:unit -- --run tests/community.spec.ts，另跑 npm run build 和 npm run lint。在 backend 目录运行 python -m pytest -q tests/test_community_backend.py。至少用真实本机后端完成一次复制 → 打开副本 → 编辑保存 → 刷新验证，记录脱敏结果。原有修复只当回归检查，未复现时不做猜测性修改。按《00-开始调试.txt》提交结果。
