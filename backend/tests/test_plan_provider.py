@@ -3,6 +3,7 @@
 import asyncio
 import copy
 import json
+import re
 
 import httpx
 import pytest
@@ -11,6 +12,8 @@ from app.config import Settings
 from app.errors import ApiError
 from app.providers.plan import RealPlanProvider
 
+SIX_CLAUSES = "讲座背景，阅读方法，校园实践，学习问题，同学交流，参与方式并感谢大家。"
+
 
 @pytest.fixture
 def settings():
@@ -18,6 +21,8 @@ def settings():
         _env_file=None,
         llm_mode="real",
         llm_local_structured=True,
+        # These fixtures return plan_result, even if the host opts into CPU outlines.
+        llm_cpu_compact=False,
         llm_base_url="http://127.0.0.1:11434/v1",
         llm_api_key="test",
         llm_model="test-model",
@@ -269,7 +274,7 @@ def test_small_model_missing_fact_is_asked_not_invented(plan_input, result, sett
 
 def test_small_model_repartitions_labeled_original_without_omission(plan_input, result, settings):
     settings = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M"})
-    source = "讲座背景，阅读方法，校园实践，学习问题，同学交流，参与方式并感谢大家。"
+    source = SIX_CLAUSES
     plan_input["rawText"] = plan_input["rawText"].replace("欢迎参加。", source)
     titles = ["科学讲座", "阅读方法", "校园实践", "学习问题", "同学交流", "感谢大家"]
     for page, title in zip(result["plan"]["pages"], titles, strict=True):
@@ -328,3 +333,139 @@ def test_small_model_preserves_grouped_source_with_unique_page_matches(
     for fragment in source.strip("。").split("，"):
         assert fragment in body
     assert "body" not in actual["missing"]
+
+
+@pytest.mark.parametrize("case", ["negation", "contact", "partial_repeat", "cover_dump"])
+def test_2b_preserves_source_clauses_across_six_pages(plan_input, result, settings, case):
+    local = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M"})
+    clauses = [
+        "介绍讲座背景，",
+        "分享科学阅读方法，",
+        "展示校园实践，",
+        "讨论学习问题，",
+        "邀请同学交流，",
+        "致谢参与人员。",
+    ]
+    if case == "negation":
+        clauses[-1] = "本活动不收取费用。"
+    if case == "contact":
+        clauses[-1] = "电话 138 1234 5678。"
+        result["plan"]["facts"].append(
+            {"id": "contact", "kind": "contact", "value": "138 1234 5678"}
+        )
+    plan_input["rawText"] = (
+        "标题：科学讲座。正文："
+        + "".join(clauses)
+        + "时间：周六14:00。地点：图书馆。主办方：阅读社。"
+    )
+    bodies = clauses.copy()
+    if case == "negation":
+        bodies[-1] = "收取费用。现场领书。"
+    if case == "contact":
+        bodies[-1] += "现场领书。"
+    if case == "partial_repeat":
+        bodies[-2:] = [clauses[-3], "".join(clauses[-2:])]
+    if case == "cover_dump":
+        bodies = [
+            "".join(clauses),
+            "科学讲座。",
+            "图书馆。",
+            "阅读社。",
+            "周六14:00。",
+            "科学讲座。",
+        ]
+    for page, body in zip(result["plan"]["pages"], bodies, strict=True):
+        page["body"] = body
+    actual = invoke(plan_input, local, lambda _: httpx.Response(200, json=envelope(result)))
+    assert [page["body"] for page in actual["plan"]["pages"]] == clauses
+    assert actual["missing"] == []
+
+
+def test_2b_asks_once_for_each_missing_field_only(plan_input, result, settings):
+    local = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M"})
+    text = plan_input["rawText"].replace("时间：周六14:00。", "")
+    plan_input["rawText"] = text.replace("欢迎参加。", SIX_CLAUSES)
+    result["plan"]["facts"] = [fact for fact in result["plan"]["facts"] if fact["id"] != "time"]
+    result["questions"] = [
+        {"field": "title", "question": "标题是否正确？"},
+        {"field": "body", "question": "能补充正文吗？"},
+        {"field": "time", "question": ""},
+        {"field": "time", "question": "名称是什么？"},
+    ]
+    output = invoke(plan_input, local, lambda _: httpx.Response(200, json=envelope(result)))
+    assert output["missing"] == ["time"]
+    assert output["questions"] == [{"field": "time", "question": "活动时间是什么？"}]
+
+
+@pytest.mark.parametrize(
+    ("source", "missing"),
+    [
+        (SIX_CLAUSES, []),
+        ("背景介绍，科学阅读，科学阅读，校园实践，同学交流，感谢大家。", ["body"]),
+        (
+            "说明活动背景，介绍推荐书目，分享阅读体会，讨论阅读方法，邀请同学交流，总结活动并感谢参与。",
+            [],
+        ),
+        (SIX_CLAUSES, ["time"]),
+    ],
+)
+def test_cpu_outline_keeps_six_clauses_and_asks_only_once(plan_input, settings, source, missing):
+    local = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M", "llm_cpu_compact": True})
+    plan_input["rawText"] = plan_input["rawText"].replace("欢迎参加。", source)
+    if missing == ["time"]:
+        plan_input["rawText"] = plan_input["rawText"].replace("时间：周六14:00。", "")
+    clauses = re.findall(r"[^，。]+[，。]", source)
+    assert len(clauses) == plan_input["pageCount"]
+
+    def handler(req):
+        body = json.loads(req.content)
+        schema = body["response_format"]["json_schema"]
+        assert schema["name"] == "outline"
+        assert json.loads(body["messages"][1]["content"])["sentences"] == clauses
+        outline = [{"title": part.rstrip("，。"), "body": part} for part in clauses]
+        return httpx.Response(200, json=envelope({"outline": outline}))
+
+    output = invoke(plan_input, local, handler)
+    assert [page["body"] for page in output["plan"]["pages"]] == clauses
+    assert output["missing"] == missing
+    assert [item["field"] for item in output["questions"]] == missing
+    if missing == ["time"]:
+        assert not any(fact["kind"] == "time" for fact in output["plan"]["facts"])
+    if missing == ["body"]:
+        assert any("重复" in warning for warning in output["plan"]["warnings"])
+
+
+def test_cpu_outline_rejects_full_plan_response(plan_input, result, settings):
+    local = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M", "llm_cpu_compact": True})
+    plan_input["rawText"] = plan_input["rawText"].replace("欢迎参加。", SIX_CLAUSES)
+
+    def handler(req):
+        assert json.loads(req.content)["response_format"]["json_schema"]["name"] == "outline"
+        return httpx.Response(200, json=envelope(result))
+
+    with pytest.raises(ApiError) as exc:
+        invoke(plan_input, local, handler)
+    assert exc.value.code == "PLAN_GENERATION_FAILED"
+
+
+@pytest.mark.parametrize("heading", ["展示三项实践", "展示3项实践", "收取费用"])
+def test_2b_blocks_unsupported_quantities_and_dropped_negations(
+    plan_input, result, settings, heading
+):
+    local = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M"})
+    plan_input["rawText"] += "本活动不收取费用。"
+    result["plan"]["pages"][2]["title"] = heading
+    with pytest.raises(ApiError) as exc:
+        invoke(plan_input, local, lambda _: httpx.Response(200, json=envelope(result)))
+    assert exc.value.code == "PLAN_GENERATION_FAILED"
+
+
+def test_2b_does_not_accept_reversed_meaning_in_unlabelled_body(plan_input, result, settings):
+    local = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M"})
+    plan_input["rawText"] = plan_input["rawText"].replace(
+        "正文：欢迎参加。", "欢迎参加。本活动不收取费用。"
+    )
+    result["plan"]["pages"][1]["body"] = "收取费用。"
+    with pytest.raises(ApiError) as exc:
+        invoke(plan_input, local, lambda _: httpx.Response(200, json=envelope(result)))
+    assert exc.value.code == "PLAN_GENERATION_FAILED"

@@ -1,5 +1,9 @@
 # 一键成艺 · 演示系统源码
 
+> **2026-12-19 交付候选版**　[开始调试与创建个人分支](00-开始调试.txt) · [01 模板社区与工作台](01-模板社区与工作台-Agent.txt) · [02 高级编辑与导出](02-高级编辑与导出-Agent.txt)
+>
+> 共同代码基线为 [`980f60c`](https://github.com/zmxcv294/yijianchengyi-demo/commit/980f60c2e74e97b348fc2066e64ed6c7e793daa4)，调试说明在后续提交中补入。默认使用 Mock。[查看本机 2B 实测、单页恢复步骤与限制](docs/CPU2-REVIEW.md)。下文保留此前各版本记录。
+
 把活动文字、模板和图片整理成海报或公众号配图。前端使用 Vue 3、TypeScript 和 Vite，后端使用 FastAPI、SQLite、Pillow 与 Chromium 排版。
 
 本仓库由独立源码快照持续开发，保留来源署名。本轮在 [`d9c4250`](https://github.com/zmxcv294/yijianchengyi-demo/commit/d9c42502de2f74cc11f072f033e1436e1f49f782)基线上进行合并后的Mock集成验证（2026-12-10）：PR #22、#24、#23已合入，#21尚未合并。各人负责范围、证据和下一步见 [成员任务与进度公示](docs/PROGRESS.md)。

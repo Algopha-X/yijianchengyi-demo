@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     llm_api_key: SecretStr | None = None
     llm_model: str | None = None
     llm_local_structured: bool = False
+    llm_cpu_compact: bool = False
     llm_local_disable_thinking: bool = True
     llm_local_max_tokens: int = Field(default=1024, ge=128, le=4096)
     llm_local_timeout_seconds: float = Field(default=120, gt=0, le=180)

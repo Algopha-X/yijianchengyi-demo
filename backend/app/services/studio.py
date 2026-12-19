@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from PIL import Image, UnidentifiedImageError
 
+from app.config import PROJECT_ROOT
 from app.errors import ApiError
 from app.repositories.db import Database, encode, owned_row, save_task, task_payload
 from app.services.templates import (
@@ -81,7 +82,10 @@ class Studio:
     def __init__(self, settings):
         self.settings = settings
         self.db = Database(settings.database_path)
-        self.catalog = TemplateCatalog(thumbnail_dir=settings.data_dir / "template-previews")
+        self.catalog = TemplateCatalog(
+            thumbnail_dir=settings.data_dir / "template-previews",
+            bundled_previews=PROJECT_ROOT / "assets/template-previews",
+        )
         self.wake = asyncio.Event()
         self.workers = []
 

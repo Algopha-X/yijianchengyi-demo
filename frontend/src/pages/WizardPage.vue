@@ -41,14 +41,15 @@ function example() {
   rawText.value = '标题：校园创作交流会。\n时间：2026年12月12日14:00。\n地点：图书馆报告厅。\n主办方：学生创作社。\n正文：本次交流会分享校园图文创作的实践方法。首先介绍活动背景与创作目标。随后展示从收集资料到选择模板的制作过程。大家可以交流标题组织与信息呈现的经验。接着讨论作品修改与团队协作的方法。最后说明参与方式并邀请同学分享作品。'
 }
 async function reloadKeepingInput() {
-  const keep = !plan.value || dirty.value
+  const target = route.fullPath
+  const keep = dirty.value || (!plan.value && (!planId.value || !!rawText.value.trim()))
   const saved = { rawText: rawText.value, style: style.value, pageCount: pageCount.value,
     outline: outline.value.map(row => ({ ...row })) }
   await wizard.load(planId.value || undefined, queryProject.value || undefined)
-  if (keep) {
+  if (keep && target === route.fullPath) {
     rawText.value = saved.rawText; style.value = saved.style; pageCount.value = saved.pageCount
-    outline.value = saved.outline
-    notice.value = '已重新载入并保留你的输入，请核对后重新规划。'
+    if (saved.outline.length) outline.value = saved.outline
+    notice.value = error.value ? '已保留你的输入，重新载入未完成。' : '已重新载入并保留你的输入，请核对后重新规划。'
   }
 }
 </script>
@@ -183,7 +184,10 @@ async function reloadKeepingInput() {
           </article>
         </div>
         <div class="wizard-export"><div><h3>带走这份演示。</h3><p>图片式 PPTX 每页是一张图片，可放映；文字和图片不能在 PowerPoint/WPS 中分别编辑。修改请回网站重新生成。</p><p v-if="!project.summary.exportable" class="wizard-unsaved">全部页面都生成当前版本预览后，才能下载。</p></div>
-          <div class="wizard-export-buttons"><button class="button primary" :disabled="!canExport" @click="wizard.download('pptx')"><AppIcon name="download" :size="18" />{{ busy === 'export' ? '正在下载…' : '下载 PPTX' }}</button><button class="button outline" :disabled="!canExport" @click="wizard.download('pdf')">下载 PDF</button></div>
+          <div class="wizard-export-buttons">
+            <button class="button primary" :disabled="!canExport" @click="wizard.download('pptx')"><AppIcon name="download" :size="18" />{{ busy === 'export-pptx' ? '正在下载 PPTX…' : '下载 PPTX' }}</button>
+            <button class="button outline" :disabled="!canExport" @click="wizard.download('pdf')">{{ busy === 'export-pdf' ? '正在下载 PDF…' : '下载 PDF' }}</button>
+          </div>
         </div>
       </section>
     </template>
@@ -205,4 +209,7 @@ async function reloadKeepingInput() {
 .wizard-progress{height:7px;overflow:hidden;border-radius:8px;background:#e6ecdf}.wizard-progress>span{display:block;height:100%;background:#6c9162;transition:width .25s}.wizard-results-toolbar{margin:10px 0 20px;font-size:12px;color:#849076}.wizard-results-toolbar>div{display:flex;gap:18px}.wizard-preview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.wizard-preview-card{border:1px solid #dfe6d7;border-radius:10px;overflow:hidden;background:#fff}.wizard-preview-image{aspect-ratio:16/9;background:#f0f3e9;display:flex;align-items:center;justify-content:center;border-bottom:1px solid #e5eadf}.wizard-preview-image>img{width:100%;height:100%;object-fit:contain}.wizard-preview-image>div{text-align:center;color:#98a389;font-size:11px}.wizard-preview-image .spinner{display:inline-block}.wizard-preview-copy{padding:15px}.wizard-preview-copy>small{font-size:10px;color:#89977b}.wizard-preview-copy h3{font-size:14px;line-height:1.5;margin:8px 0;overflow-wrap:anywhere}.wizard-page-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;font-size:11px}.wizard-page-actions>a{display:flex;align-items:center;gap:5px;color:#426c43;text-decoration:none}.wizard-page-error{font-size:11px;color:#b2673b;line-height:1.6}.wizard-export{display:flex;align-items:center;justify-content:space-between;gap:28px;padding:24px;background:#f2f5ec;border:1px solid #dee6d5;border-radius:10px;margin-top:28px}.wizard-export>div:first-child{max-width:600px}.wizard-export p{font-size:12px;color:#849078;line-height:1.8;margin:8px 0 0}.wizard-export-buttons{display:flex;flex-direction:column;gap:10px;flex-shrink:0}.wizard-page .text-button{font-size:12px}.wizard-page button:disabled{cursor:not-allowed}
 @media(max-width:850px){.wizard-material-grid{grid-template-columns:minmax(0,1fr) 210px;gap:20px}.wizard-settings{padding-left:18px}.wizard-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wizard-heading{align-items:flex-start}.wizard-heading>.button{font-size:11px}.wizard-heading h1{font-size:29px}}
 @media(max-width:600px){.wizard-page{padding-bottom:35px}.wizard-heading{flex-direction:column;gap:10px}.wizard-heading h1{font-size:25px;letter-spacing:0}.wizard-steps{padding:14px 10px;gap:8px}.wizard-steps li{font-size:10px;gap:6px}.wizard-steps li>span{width:23px;height:23px;flex-shrink:0}.wizard-panel{padding:18px}.wizard-material{padding:0}.wizard-material>summary{padding:18px}.wizard-material-grid{grid-template-columns:1fr;padding:0 18px 18px}.wizard-settings{padding-left:0;border-left:0;border-top:1px solid #e8ecdf;padding-top:15px}.wizard-theme-sample{max-width:230px}.wizard-material>.wizard-panel-foot{margin:0 18px}.wizard-panel-foot,.wizard-export{flex-direction:column;align-items:stretch;gap:12px}.wizard-outline-grid,.wizard-preview-grid,.wizard-recent-grid{grid-template-columns:1fr}.wizard-section-head{align-items:flex-start;flex-wrap:wrap}.wizard-section-head h2{font-size:21px}.wizard-chip{font-size:10px}.wizard-field-foot{flex-direction:column;gap:4px}.wizard-field-foot>span:last-child{text-align:left;max-width:none}.wizard-results-toolbar{flex-wrap:wrap;gap:0}.wizard-export-buttons{flex-direction:row}.wizard-export-buttons>.button{flex:1;font-size:12px}.wizard-mode{font-size:11px}}
+.wizard-section-head>div,.wizard-fact>span,.wizard-alert>div,.wizard-outline-page,.wizard-input{min-width:0;overflow-wrap:anywhere}
+.wizard-notice,.wizard-small,.wizard-questions{overflow-wrap:anywhere}
+@media(max-width:600px){.wizard-export-buttons{flex-wrap:wrap}.wizard-export-buttons>.button{flex:1 1 120px;min-width:0;padding-inline:8px}}
 </style>

@@ -3,7 +3,7 @@ import { api, ApiError, ensureSession, errorText, getSessionScope } from '../api
 import { plans, type PlanOutline, type PlanStyle, type PlanView } from '../api/plans'
 import { projects, type Project } from '../api/projects'
 
-type Busy = '' | 'generate' | 'confirm' | 'create-project' | 'render' | 'export'
+type Busy = '' | 'generate' | 'confirm' | 'create-project' | 'render' | 'export-pdf' | 'export-pptx'
 type Address = (planId: string, projectId?: string) => Promise<unknown>
 const copyOutline = (rows: PlanOutline[]) => rows.map(row => ({ title: row.title, body: row.body }))
 
@@ -31,6 +31,7 @@ export function useWizard(address: Address) {
   const elapsed = ref(0)
   const conflicted = ref(false)
   let context = 0
+  let refreshSequence = 0
   let pollFailures = 0
   let disposed = false
   let scope = ''
@@ -39,7 +40,7 @@ export function useWizard(address: Address) {
   let generation: AbortController | undefined
 
   const inputDirty = computed(() => !!plan.value && (rawText.value !== plan.value.rawText ||
-    style.value !== plan.value.style || pageCount.value !== plan.value.pageCount))
+    style.value !== (plan.value.style || 'modern') || pageCount.value !== plan.value.pageCount))
   const outlineDirty = computed(() => !!plan.value && JSON.stringify(outline.value) !== JSON.stringify(plan.value.outline))
   const dirty = computed(() => inputDirty.value || outlineDirty.value)
   const confirmed = computed(() => !!plan.value && plan.value.status === 'confirmed' &&
@@ -52,6 +53,7 @@ export function useWizard(address: Address) {
     project.value.source?.planRevision === plan.value?.confirmedRevision && !busy.value && !polling.value)
 
   function stopPolling() {
+    refreshSequence++
     if (pollTimer) clearTimeout(pollTimer)
     pollTimer = undefined
     polling.value = false
@@ -176,9 +178,12 @@ export function useWizard(address: Address) {
         await address(value.id)
       } else if (dirty.value) {
         const sourceChanged = rawText.value !== value.rawText || pageCount.value !== value.pageCount
+        // The server invalidates the old outline when replacing source text or the page count.
+        if (sourceChanged && outlineDirty.value &&
+            !window.confirm('原文或页数已更改。继续会按新资料重新规划，放弃尚未保存的大纲修改。确定继续吗？')) return
         value = await plans.patch(value.id, { expectedRevision: value.revision,
           ...(rawText.value !== value.rawText ? { rawText: rawText.value } : {}),
-          ...(style.value !== value.style ? { style: style.value } : {}),
+          ...(style.value !== (value.style || 'modern') ? { style: style.value } : {}),
           ...(pageCount.value !== value.pageCount ? { pageCount: pageCount.value } : {}),
           ...(!sourceChanged && outlineDirty.value ? { outline: copyOutline(outline.value) } : {}) })
         if (!current(token)) return
@@ -225,25 +230,33 @@ export function useWizard(address: Address) {
     pollTimer = setTimeout(() => { void refreshProject(true) }, delay)
   }
   /**
-   * 读取项目进度。单次失败不再直接停止：连续失败最多重试 3 次（间隔 1s、2s），
+   * 活动任务读取进度失败后最多重试 2 次（间隔 1s、2s），
    * 仍失败才停止并保留明确错误，由 resumePolling() 手动恢复。
    */
   async function refreshProject(quiet = false) {
     const id = project.value?.id
     const token = context
     if (!id) return
-    if (!quiet) { error.value = ''; requestId.value = '' }
+    // A manual refresh supersedes a queued or in-flight poll for the same project.
+    if (pollTimer) clearTimeout(pollTimer)
+    pollTimer = undefined
+    const sequence = ++refreshSequence
+    const isLatest = () => current(token) && sequence === refreshSequence && project.value?.id === id
+    if (!quiet) {
+      error.value = ''; requestId.value = ''
+      if (pollFailed.value) notice.value = ''
+    }
     try {
       const value = await projects.detail(id)
-      if (!current(token) || project.value?.id !== id) return
+      if (!isLatest()) return
       project.value = value
       pollFailures = 0
       pollFailed.value = false
       schedulePoll()
     } catch (cause) {
-      if (!current(token)) return
+      if (!isLatest()) return
       pollFailures += 1
-      if (pollFailures < 3) {
+      if (pollFailures < 3 && project.value?.pages.some(page => page.activeJob)) {
         // 保留现有项目与已生成结果，短暂退避后再试
         schedulePoll(1000 * pollFailures)
         return
@@ -251,7 +264,7 @@ export function useWizard(address: Address) {
       stopPolling()
       pollFailed.value = true
       report(cause)
-      notice.value = '读取进度中断，页面可能仍在生成。请点「恢复进度」继续查看；已生成的结果不受影响。'
+      notice.value = '读取进度中断，已有项目保留。请点「恢复进度」获取最新状态。'
     }
   }
   /** 手动恢复：重新读取详情；若仍有生成任务就把轮询接上。 */
@@ -280,7 +293,7 @@ export function useWizard(address: Address) {
   async function download(format: 'pptx' | 'pdf') {
     if (!canExport.value || !project.value) return
     const value = project.value
-    await act('export', async token => {
+    await act(`export-${format}`, async token => {
       const result = await (format === 'pptx' ? projects.exportPptx : projects.exportPdf)(value.id, value.revision, value.title)
       if (current(token)) notice.value = `已下载${result.pages || value.pages.length}页${format.toUpperCase()}。`
     })

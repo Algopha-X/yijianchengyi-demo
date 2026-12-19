@@ -119,6 +119,71 @@ def test_small_model_event_misclassification_keeps_missing_time(task, template, 
     assert "time" in output["missingFields"]
 
 
+@pytest.mark.parametrize("key", ["intentType", "summary"])
+def test_2b_event_correction_does_not_hide_missing_keys(task, template, mock_settings, key):
+    task["rawText"] = "校园讲座。标题：科学讲座。地点：图书馆。正文：欢迎参加。"
+    payload = run_mock(task, template, mock_settings)
+    payload["intentType"] = "record"
+    del payload[key]
+    settings = Settings(
+        _env_file=None,
+        llm_mode="real",
+        llm_local_structured=True,
+        llm_base_url="http://127.0.0.1:11434/v1",
+        llm_api_key="unused",
+        llm_model="qwen3.5:2b-q4_K_M",
+        llm_max_retries=0,
+    )
+    with pytest.raises(ApiError) as exc:
+        run_real(
+            task, template, settings, lambda _: httpx.Response(200, json=output_envelope(payload))
+        )
+    assert exc.value.code == "MODEL_OUTPUT_INVALID"
+
+
+@pytest.mark.parametrize(
+    ("model_time", "valid"),
+    [
+        ("2026 年 11 月 7 日 14:00", True),
+        ("2026 年 11 月 7 日 15:00", False),
+        ("2026 年 1 1 月 7 日 14:00", False),
+    ],
+)
+def test_2b_reuses_exact_time_when_only_spacing_changes(
+    task, template, mock_settings, model_time, valid
+):
+    payload = run_mock(task, template, mock_settings)
+    original = payload["fields"]["time"]
+    payload["fields"]["time"] = model_time
+    payload["facts"] = [{"id": "time", "kind": "time", "value": model_time}]
+    local = Settings(
+        _env_file=None,
+        llm_mode="real",
+        llm_local_structured=True,
+        llm_base_url="http://127.0.0.1:11434/v1",
+        llm_api_key="unused",
+        llm_model="qwen3.5:2b-q4_K_M",
+        llm_max_retries=0,
+    )
+
+    def analyze_default():
+        return asyncio.run(
+            ChatCompletionsProvider(
+                httpx.MockTransport(lambda _: httpx.Response(200, json=output_envelope(payload)))
+            ).analyze(task, [template], None, local)
+        )
+
+    if not valid:
+        with pytest.raises(ApiError) as exc:
+            analyze_default()
+        assert exc.value.code == "MODEL_OUTPUT_INVALID"
+        return
+    actual = analyze_default()
+    assert actual["fields"]["time"] == original
+    assert any(fact["value"] == original for fact in actual["facts"])
+    assert any("恢复时间格式" in warning for warning in actual["warnings"])
+
+
 def test_mock_complete_extracts_every_tag_and_preserves_final_body(task, template, mock_settings):
     first = run_mock(task, template, mock_settings)
     assert first == run_mock(task, template, mock_settings)

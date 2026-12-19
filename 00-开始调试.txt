@@ -1,0 +1,45 @@
+《一键成艺》双人 Debug 开始说明
+
+仓库  https://github.com/zmxcv294/yijianchengyi-demo
+协作分支  fix/cpu2-delivery-1219
+共同代码基线  980f60c2e74e97b348fc2066e64ed6c7e793daa4
+上一个版本  d1abbcc998ef4c6dc23badef72dadf7d0b5ac1b4
+
+本分支已包含单页分析等待、模板选择引导、查询中断恢复和 CPU2 测试修复。调试说明和分工在基线之后以独立提交补入。请从协作分支建个人分支，保留这三份说明，不需要下载离线包或单独切回 980f60c。
+
+一、选自己的任务
+
+01-模板社区与工作台-Agent.txt  对应 fix/community-debug
+02-高级编辑与导出-Agent.txt  对应 fix/editor-debug
+
+二、建立独立工作区
+
+首次使用时，在空闲目录的上级执行以下命令。已有仓库且 origin 指向上方仓库时，直接在仓库根目录从第 3 行开始。
+
+git clone --branch fix/cpu2-delivery-1219 https://github.com/zmxcv294/yijianchengyi-demo.git ycy-debug-base
+cd ycy-debug-base
+git fetch origin refs/heads/fix/cpu2-delivery-1219
+git log -2 --oneline FETCH_HEAD
+git merge-base --is-ancestor 980f60c2e74e97b348fc2066e64ed6c7e793daa4 FETCH_HEAD
+
+最后一条命令正常时没有输出，退出码应为 0。任一步报错先停止，检查仓库和分支。若以往只克隆了最新一次提交，需先补齐历史。
+
+社区负责人执行以下两行。
+git worktree add -b fix/community-debug ../ycy-community-debug FETCH_HEAD
+cd ../ycy-community-debug
+
+高级编辑负责人执行以下两行。
+git worktree add -b fix/editor-debug ../ycy-editor-debug FETCH_HEAD
+cd ../ycy-editor-debug
+
+如个人分支或目录已存在，先核对现有工作，不覆盖、不重置。已从 d1abbcc 开始的同学请先保存本人的修改，再将协作分支合入自己的分支，保留已有成果。
+
+三、复现和交付
+
+先读 README.md、docs/CPU2-REVIEW.md 与自己的任务文件。用本机独立数据库和虚构数据，默认 Mock。先复现再修改，已有修复作为回归项。若现象无法复现，交覆盖范围、测试结果和待确认条件即可。
+
+建议按北京时间于 12 月 20 日 18:00 前排查高优先级问题，12 月 21 日 20:00 前完成首轮修复和回归，12 月 22 日 18:00 前交最终修改与证据，供 12 月 24 日交付汇报使用。
+
+只提交个人负责模块的必要改动。跨模块问题记录最短复现、影响和需要配合的部分。不要改动公网、共享契约、模型配置、其他人的模块或 PUBLICATION.json。源码校验清单由集成人统一更新。
+
+提交时附个人分支、提交 SHA、复现步骤、修复点、实际测试命令与结果、脱敏截图和残留风险。按团队授权推送个人分支并将 PR 目标设为 fix/cpu2-delivery-1219。不要直接推送共同分支或 main，无推送权限时交个人补丁与证据。

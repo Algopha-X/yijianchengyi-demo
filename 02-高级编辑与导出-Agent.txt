@@ -1,0 +1,15 @@
+你负责《一键成艺》的高级编辑器、保存及导出一致性 Debug。请直接检查源码、运行测试、用浏览器复现、保守修复并补回归。只做此模块，不承担文档整理。
+
+从 GitHub 的 fix/cpu2-delivery-1219 分支建立独立工作区，保留 980f60c 的修复。使用个人 fix/editor-debug 分支。先读《00-开始调试.txt》和源码 docs/CPU2-REVIEW.md。使用本机 Mock、独立数据库和虚构作品。
+
+优先检查 P0，防止新内容被旧响应覆盖
+1. 准备标题和排版差异明显的作品 A、B。打开 A 的高级编辑，延迟 A 的读取或保存响应，切换到 B 或切换模板，先完成 B 的加载再放行 A 的响应。分别模拟旧请求成功和失败。检查 LayoutEditor.vue 中 load、save、sequence 和 emit('saved')。旧响应不应篡改 B 的文档、历史、错误提示、保存状态或预览。若界面防止切换，先核实防护有效，再用组件测试覆盖迟到响应。
+2. 调字号或位置后在主表单改标题，再撤销样式。标题应保留。再按相反顺序验证撤销文字不会撤销后续排版。测试 Ctrl+Z、Ctrl+Shift+Z 和主输入框原生撤销。双标签页并发保存时不得覆盖较新的版本。
+3. 保存排版后旧版预览应失效，重新确认并生成后才能导出当前版本。测试恢复模板默认样式，确认用户改过的文字仍在。
+
+再查 P1，有图、无图与实际导出
+4. 同一海报依次无图 → 添加图片 → 调整正文位置 → 移除 → 重新添加图片。对照 fields.box、withoutImage、图片槽位和实际 PNG，检查坐标错位、越界、遮挡、样式丢失。只改文字区域时不得重写图片槽位。保存并刷新，再对照下载文件与最终预览。补测一张横版公众号配图。
+
+优先修改 frontend/src/components/LayoutEditor.vue、frontend/src/composables/layoutHistory.ts，补 frontend/tests/layout-editor.spec.ts、layout-history.spec.ts。确认后端问题才改 backend/app/services/layouts.py、backend/app/api/layouts_v2.py 和对应测试。共享的 CreatePage.vue、useCreator.ts 若必须改，单列最小补丁交组长，保留 980f60c 的分析等待、推荐和重试修复。
+
+在 frontend 目录运行 npm run test:unit -- --run tests/layout-editor.spec.ts tests/layout-history.spec.ts，另跑 npm run build 和 npm run lint。在 backend 目录运行 python -m pytest -q tests/test_layouts_v2.py。至少完成一次真实浏览器编辑 → 保存 → 刷新 → 重新生成 → PNG 下载，附修改前后截图和成品。过去修过的撤销、坐标问题仅作回归，未复现时不做猜测性修改。按《00-开始调试.txt》提交结果。

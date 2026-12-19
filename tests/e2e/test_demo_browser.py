@@ -46,6 +46,82 @@ def confirm_render(page):
     expect(page.locator("img.generated-preview")).to_be_visible()
 
 
+def test_first_recommendation_recovers_the_same_job_and_guides_template_choice(context):
+    """Interrupt job reads only. The application still creates and processes a real task."""
+    page = context.new_page()
+    submitted = []
+    reads = []
+
+    def interrupt_reads(route):
+        reads.append(route.request.url)
+        if len(reads) <= 3:
+            route.fulfill(status=503, content_type="application/json", body="{}")
+        else:
+            route.continue_()
+
+    page.on("request", lambda req: submitted.append(req.url)
+            if req.method == "POST" and req.url.endswith("/analyze") else None)
+    page.route("**/api/v2/jobs/*", interrupt_reads)
+    page.goto(BASE_URL + "/create", wait_until="networkidle")
+    page.get_by_role("button", name="完整活动文案").click()
+    original = page.locator("#raw-text").input_value()
+    page.get_by_role("button", name="分析需求并推荐模板").click()
+    expect(page.locator(".preview-progress")).to_contain_text("本次已等待")
+    expect(page.locator(".preview-progress")).not_to_contain_text("10%")
+    retry = page.get_by_role("button", name="继续查看任务", exact=True)
+    expect(retry).to_be_visible(timeout=15_000)
+    expect(page.locator("#raw-text")).to_have_value(original)
+    expect(page.locator(".preview-progress")).to_have_count(0)
+    assert len(reads) == 3
+    retry.click()
+    panel = page.locator(".creator-next")
+    expect(panel).to_contain_text("已推荐", timeout=20_000)
+    expect(panel).to_contain_text("Mock")
+    assert len(submitted) == 1 and len(set(reads)) == 1
+    page.reload(wait_until="networkidle")
+    expect(panel).to_contain_text("已推荐")
+    page.locator(".template-filter select").select_option("modern")
+    page.get_by_role("button", name="去选模板").click()
+    expect(page.locator(".template-filter select")).to_have_value("all")
+    expect(page.locator(".template-picker-heading")).to_be_focused()
+    page.get_by_role("button", name="清新校园活动海报", exact=False).click()
+    expect(panel).to_contain_text("已选模板")
+    page.get_by_role("button", name="前往检查按钮").click()
+    check = page.get_by_role("button", name="处理内容并检查信息")
+    expect(check).to_be_focused()
+    check.click()
+    expect(page.locator("#field-title")).to_have_value("秋日读书会", timeout=20_000)
+    assert len(submitted) == 2
+
+
+def test_missing_result_read_pauses_and_rechecks_without_resubmitting(context):
+    page = context.new_page()
+    submissions = []
+    dropped = []
+
+    def drop_once(route):
+        if submissions and not dropped and route.request.method == "GET":
+            dropped.append(route.request.url)
+            route.fulfill(status=404, content_type="application/json", body="{}")
+        else:
+            route.continue_()
+
+    page.on("request", lambda req: submissions.append(req.url)
+            if req.method == "POST" and req.url.endswith("/analyze") else None)
+    page.route("**/api/v2/tasks/*", drop_once)
+    page.goto(BASE_URL + "/create", wait_until="networkidle")
+    page.get_by_role("button", name="完整活动文案").click()
+    page.get_by_role("button", name="分析需求并推荐模板").click()
+    retry = page.get_by_role("button", name="继续查看任务", exact=True)
+    expect(retry).to_be_visible(timeout=10_000)
+    expect(page.locator(".preview-progress")).to_have_count(0)
+    expect(page.locator("#raw-text")).to_be_disabled()
+    retry.click()
+    expect(page.locator(".creator-next")).to_contain_text("已推荐", timeout=15_000)
+    expect(page.locator("#raw-text")).to_be_enabled()
+    assert len(submissions) == len(dropped) == 1
+
+
 def test_complete_browser_download_upload_and_refresh(context):
     page = context.new_page()
     errors = []
