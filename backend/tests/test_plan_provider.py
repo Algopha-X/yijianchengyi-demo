@@ -3,6 +3,7 @@
 import asyncio
 import copy
 import json
+import re
 
 import httpx
 import pytest
@@ -11,6 +12,8 @@ from app.config import Settings
 from app.errors import ApiError
 from app.providers.plan import RealPlanProvider
 
+SIX_CLAUSES = "讲座背景，阅读方法，校园实践，学习问题，同学交流，参与方式并感谢大家。"
+
 
 @pytest.fixture
 def settings():
@@ -18,6 +21,8 @@ def settings():
         _env_file=None,
         llm_mode="real",
         llm_local_structured=True,
+        # These fixtures return plan_result, even if the host opts into CPU outlines.
+        llm_cpu_compact=False,
         llm_base_url="http://127.0.0.1:11434/v1",
         llm_api_key="test",
         llm_model="test-model",
@@ -269,7 +274,7 @@ def test_small_model_missing_fact_is_asked_not_invented(plan_input, result, sett
 
 def test_small_model_repartitions_labeled_original_without_omission(plan_input, result, settings):
     settings = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M"})
-    source = "讲座背景，阅读方法，校园实践，学习问题，同学交流，参与方式并感谢大家。"
+    source = SIX_CLAUSES
     plan_input["rawText"] = plan_input["rawText"].replace("欢迎参加。", source)
     titles = ["科学讲座", "阅读方法", "校园实践", "学习问题", "同学交流", "感谢大家"]
     for page, title in zip(result["plan"]["pages"], titles, strict=True):
@@ -378,9 +383,8 @@ def test_2b_preserves_source_clauses_across_six_pages(plan_input, result, settin
 
 def test_2b_asks_once_for_each_missing_field_only(plan_input, result, settings):
     local = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M"})
-    plan_input["rawText"] = plan_input["rawText"].replace("时间：周六14:00。", "").replace(
-        "欢迎参加。", "讲座背景，阅读方法，校园实践，学习问题，同学交流，参与方式并感谢大家。"
-    )
+    text = plan_input["rawText"].replace("时间：周六14:00。", "")
+    plan_input["rawText"] = text.replace("欢迎参加。", SIX_CLAUSES)
     result["plan"]["facts"] = [fact for fact in result["plan"]["facts"] if fact["id"] != "time"]
     result["questions"] = [
         {"field": "title", "question": "标题是否正确？"},
@@ -391,6 +395,57 @@ def test_2b_asks_once_for_each_missing_field_only(plan_input, result, settings):
     output = invoke(plan_input, local, lambda _: httpx.Response(200, json=envelope(result)))
     assert output["missing"] == ["time"]
     assert output["questions"] == [{"field": "time", "question": "活动时间是什么？"}]
+
+
+@pytest.mark.parametrize(
+    ("source", "missing"),
+    [
+        (SIX_CLAUSES, []),
+        ("背景介绍，科学阅读，科学阅读，校园实践，同学交流，感谢大家。", ["body"]),
+        (
+            "说明活动背景，介绍推荐书目，分享阅读体会，讨论阅读方法，邀请同学交流，总结活动并感谢参与。",
+            [],
+        ),
+        (SIX_CLAUSES, ["time"]),
+    ],
+)
+def test_cpu_outline_keeps_six_clauses_and_asks_only_once(plan_input, settings, source, missing):
+    local = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M", "llm_cpu_compact": True})
+    plan_input["rawText"] = plan_input["rawText"].replace("欢迎参加。", source)
+    if missing == ["time"]:
+        plan_input["rawText"] = plan_input["rawText"].replace("时间：周六14:00。", "")
+    clauses = re.findall(r"[^，。]+[，。]", source)
+    assert len(clauses) == plan_input["pageCount"]
+
+    def handler(req):
+        body = json.loads(req.content)
+        schema = body["response_format"]["json_schema"]
+        assert schema["name"] == "outline"
+        assert json.loads(body["messages"][1]["content"])["sentences"] == clauses
+        outline = [{"title": part.rstrip("，。"), "body": part} for part in clauses]
+        return httpx.Response(200, json=envelope({"outline": outline}))
+
+    output = invoke(plan_input, local, handler)
+    assert [page["body"] for page in output["plan"]["pages"]] == clauses
+    assert output["missing"] == missing
+    assert [item["field"] for item in output["questions"]] == missing
+    if missing == ["time"]:
+        assert not any(fact["kind"] == "time" for fact in output["plan"]["facts"])
+    if missing == ["body"]:
+        assert any("重复" in warning for warning in output["plan"]["warnings"])
+
+
+def test_cpu_outline_rejects_full_plan_response(plan_input, result, settings):
+    local = settings.model_copy(update={"llm_model": "qwen3.5:2b-q4_K_M", "llm_cpu_compact": True})
+    plan_input["rawText"] = plan_input["rawText"].replace("欢迎参加。", SIX_CLAUSES)
+
+    def handler(req):
+        assert json.loads(req.content)["response_format"]["json_schema"]["name"] == "outline"
+        return httpx.Response(200, json=envelope(result))
+
+    with pytest.raises(ApiError) as exc:
+        invoke(plan_input, local, handler)
+    assert exc.value.code == "PLAN_GENERATION_FAILED"
 
 
 @pytest.mark.parametrize("heading", ["展示三项实践", "展示3项实践", "收取费用"])

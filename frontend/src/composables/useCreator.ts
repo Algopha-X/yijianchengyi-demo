@@ -36,6 +36,7 @@ export function useCreator() {
   const checked = ref<string[]>([])
   const job = ref<Job | null>(null)
   const restoringJob = ref(false)
+  const pollPaused = ref(false)
   const waitLong = ref(false)
   const step = ref(1)
   const styleFilter = ref('all')
@@ -121,6 +122,7 @@ export function useCreator() {
   }
   watch(draft, () => {
     if (hydrate) return
+    if (draft.rawText !== baseline.value.rawText || draft.scenario !== baseline.value.scenario) recommendedIds.value = []
     checked.value = []; persist(); queue.mark()
     if (timer) clearTimeout(timer)
     if (task.value && !conflict.value && !sessionLost.value) timer = setTimeout(() => { void flush().catch(() => {}) }, 800)
@@ -130,7 +132,7 @@ export function useCreator() {
     loading.value = true; error.value = ''; conflict.value = false; saveError.value = ''; recovered.value = null
     sessionLost.value = false; crossSessionRecovery.value = false
     recoverySource = undefined
-    pollAbort.abort(); pollAbort = new AbortController(); job.value = null; restoringJob.value = false; operation.value = ''
+    pollAbort.abort(); pollAbort = new AbortController(); job.value = null; restoringJob.value = false; pollPaused.value = false; operation.value = ''
     if (timer) clearTimeout(timer)
     beforeFields.value = null; proposedFields.value = null; recommendedIds.value = []
     try {
@@ -168,7 +170,7 @@ export function useCreator() {
       if (oldScope && oldScope !== nextScope) {
         scope = nextScope; task.value = null; hydrate = true
         Object.assign(draft, freshDraft()); baseline.value = freshDraft(); hydrate = false
-        template.value = null; checked.value = []; job.value = null; beforeFields.value = null; proposedFields.value = null
+        template.value = null; checked.value = []; job.value = null; pollPaused.value = false; recommendedIds.value = []; beforeFields.value = null; proposedFields.value = null
         recovered.value = retained; crossSessionRecovery.value = true; step.value = 1
         sessionLost.value = false; conflict.value = false; saveError.value = ''
         templates.value = (await api.templates()).items
@@ -192,9 +194,10 @@ export function useCreator() {
   }
   async function perform(label: string, action: () => Promise<void>) {
     if (busy.value || sessionLost.value) return
+    const signal = pollAbort.signal
     operation.value = label; error.value = ''; requestId.value = ''
-    try { await action() } catch (cause) { showError(cause) }
-    finally { operation.value = '' }
+    try { await action() } catch (cause) { if (!signal.aborted) showError(cause) }
+    finally { if (!signal.aborted) operation.value = '' }
   }
   function sleep(signal: AbortSignal) {
     return new Promise<void>(resolve => {
@@ -203,16 +206,32 @@ export function useCreator() {
       signal.addEventListener('abort', cancel, { once: true })
     })
   }
+  // Only retry status reads. A POST may already have created a job on the server.
+  async function pollRead<T>(read: () => Promise<T>, signal: AbortSignal, readingJob = false): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      signal.throwIfAborted()
+      try { return await read() } catch (cause) {
+        if (signal.aborted) throw cause
+        // A missing job can be recovered from its task. A missing task must pause the spinner.
+        if (cause instanceof ApiError && (cause.status === 401 || (readingJob && cause.status === 404))) throw cause
+        if (!(cause instanceof ApiError) || attempt >= 2 || ![0, 408, 500, 502, 503, 504].includes(cause.status)) {
+          pollPaused.value = true
+          throw cause
+        }
+        await sleep(signal)
+      }
+    }
+  }
   async function poll(id?: string) {
     const started = Date.now()
     const signal = pollAbort.signal
     const taskId = task.value?.id
     if (!taskId) return
-    restoringJob.value = true
+    restoringJob.value = true; pollPaused.value = false; waitLong.value = false
     try {
       while (!disposed && !signal.aborted && task.value?.id === taskId) {
         if (!id) {
-          const refreshed = await api.task(taskId)
+          const refreshed = await pollRead(() => api.task(taskId), signal)
           if (signal.aborted) return
           if (refreshed.activeJob) { id = refreshed.activeJob.id; job.value = refreshed.activeJob; writeJob(scope, taskId, id) }
           else if (!processing(refreshed)) {
@@ -222,15 +241,21 @@ export function useCreator() {
         }
         if (id) {
           let result: Job
-          try { result = await api.job(id, signal) }
+          const jobId = id
+          try { result = await pollRead(() => api.job(jobId, signal), signal, true) }
           catch (cause) {
-            if (cause instanceof ApiError && cause.status === 404) { removeJob(scope, taskId); id = undefined; job.value = null; continue }
+            if (signal.aborted) return
+            if (cause instanceof ApiError && cause.status === 404) {
+              removeJob(scope, taskId); id = undefined; job.value = null
+              await sleep(signal)
+              continue
+            }
             throw cause
           }
           if (signal.aborted) return
           job.value = result
           if (['succeeded', 'failed', 'superseded'].includes(result.status)) {
-            const resultTask = await api.task(taskId)
+            const resultTask = await pollRead(() => api.task(taskId), signal)
             if (signal.aborted) return
             adopt(resultTask); persist()
             removeJob(scope, taskId); job.value = null
@@ -250,7 +275,7 @@ export function useCreator() {
     const signal = pollAbort.signal
     operation.value = '正在恢复任务'
     try { await poll(id) } catch (cause) {
-      if (!(cause instanceof DOMException && cause.name === 'AbortError')) showError(cause)
+      if (!signal.aborted && !(cause instanceof DOMException && cause.name === 'AbortError')) showError(cause)
     } finally { if (!signal.aborted) operation.value = '' }
   }
   async function run(kind: 'analyze' | 'render') {
@@ -341,7 +366,7 @@ export function useCreator() {
   onBeforeUnmount(() => { disposed = true; stop(); pollAbort.abort(); if (timer) clearTimeout(timer); window.removeEventListener('beforeunload', leave) })
   return { task, draft, templates, visibleTemplates, template, loading, busy, operation, error, requestId, conflict,
     saving, saveError, localStorageError, dirty, recovered, recoveryText, checked, job, waitLong, step, currentPreview, canConfirm,
-    saveLabel, progressLabel, initialize, analyze, confirmAndRender, save, chooseTemplate, sample,
+    saveLabel, progressLabel, pollPaused, initialize, analyze, confirmAndRender, save, chooseTemplate, sample,
     restore, discardRecovery, reloadServer, upload, removeImage, download, fieldRequired, changeScenario, retryJob,
     sessionLost, reconnect, crossSessionRecovery, restoringJob, styleFilter, recommendedIds, beforeFields, proposedFields, keepField, exportScale, prepareLayout, applyLayout }
 }

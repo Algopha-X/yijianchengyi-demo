@@ -5,7 +5,7 @@ import App from '../src/App.vue'
 import CreatePage from '../src/pages/CreatePage.vue'
 import WizardPage from '../src/pages/WizardPage.vue'
 import { modelFallbackPrefix, modelFallbackWarning } from '../src/api/modelFallback'
-import { emptyFields, type Task } from '../src/api/types'
+import { emptyFields, type Draft, type Task } from '../src/api/types'
 import type { PlanView } from '../src/api/plans'
 import type { Project } from '../src/api/projects'
 
@@ -42,11 +42,12 @@ function makePlan(mode: PlanView['analysisMode'], warnings: string[] = []): Plan
 }
 function creatorState() {
   return {
-    task: ref<Task | null>(null), draft: reactive({ rawText: '活动资料', scenario: 'poster', style: null, templateId: null, assetIds: [], fields: emptyFields() }),
-    template: ref(null), visibleTemplates: ref([]), loading: ref(false), busy: ref(false), operation: ref(''), error: ref(''), requestId: ref(''),
+    task: ref<Task | null>(null), draft: reactive<Draft>({ rawText: '活动资料', scenario: 'poster', style: null, templateId: null, assetIds: [], fields: emptyFields() }),
+    template: ref(null), templates: ref([{ id: 'poster-fresh-v2', scenario: 'poster' }]), visibleTemplates: ref([]),
+    pollPaused: ref(false), loading: ref(false), busy: ref(false), operation: ref(''), error: ref(''), requestId: ref(''),
     conflict: ref(false), saveError: ref(''), dirty: ref(false), recovered: ref(null), recoveryText: ref(''), checked: ref([]), job: ref(null),
     waitLong: ref(false), step: ref(1), currentPreview: ref(false), canConfirm: ref(false), saveLabel: ref('已保存'), progressLabel: ref(''),
-    sessionLost: ref(false), crossSessionRecovery: ref(false), restoringJob: ref(false), styleFilter: ref('all'), recommendedIds: ref([]),
+    sessionLost: ref(false), crossSessionRecovery: ref(false), restoringJob: ref(false), styleFilter: ref('all'), recommendedIds: ref<string[]>([]),
     beforeFields: ref(null), proposedFields: ref(null), exportScale: ref(1), saving: ref(false), localStorageError: ref(false), fieldRequired: () => false,
   }
 }
@@ -88,6 +89,27 @@ describe('真实模型回退提示识别', () => {
 })
 
 describe('单页创作显示本次记录的模式', () => {
+  it('guides manual selection with no matches and clears the old notice on edits', async () => {
+    creator.task.value = makeTask('mock', [warning])
+    const wrapper = render(CreatePage)
+    expect(wrapper.get('.creator-next').text()).toContain('分析完成，请手动选择模板')
+    expect(wrapper.get('.creator-next').text()).toContain(warning)
+    creator.dirty.value = true
+    await nextTick()
+    expect(wrapper.find('.creator-next').exists()).toBe(false)
+    expect(wrapper.find('.model-fallback-notice').exists()).toBe(false)
+  })
+  it('counts only available templates for the current scenario and shows the recorded source', async () => {
+    creator.task.value = makeTask('real')
+    creator.recommendedIds.value = ['poster-fresh-v2', 'missing-id']
+    const wrapper = render(CreatePage)
+    expect(wrapper.get('.creator-next').text()).toContain('已推荐 1 款模板')
+    expect(wrapper.get('.creator-next').text()).toContain('本次分析由真实模型完成')
+    creator.draft.templateId = 'poster-fresh-v2'
+    await nextTick()
+    expect(wrapper.get('.creator-next').text()).toContain('已选模板')
+    expect(wrapper.find('.success-notice').exists()).toBe(false)
+  })
   it('keeps the fallback reason visible while moving from analysis to generated preview', async () => {
     creator.task.value = makeTask('mock', [warning])
     creator.step.value = 2

@@ -1,6 +1,6 @@
 # 一键成艺 · 演示系统源码
 
-> **CPU2 候选版**　[查看 2B 复验、已知问题与调试提示词](docs/CPU2-REVIEW.md)。默认仍使用 Mock。下文保留此前各版本记录。
+> **2026-12-19 本地交付候选版**　[查看本机 2B 实测、单页恢复步骤与限制](docs/CPU2-REVIEW.md)。默认使用 Mock。下文保留此前各版本记录。
 
 把活动文字、模板和图片整理成海报或公众号配图。前端使用 Vue 3、TypeScript 和 Vite，后端使用 FastAPI、SQLite、Pillow 与 Chromium 排版。
 
