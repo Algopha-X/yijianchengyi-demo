@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, ApiError, ensureSession, errorText } from '../api/client'
 import { fieldKeys, fieldLabels } from '../api/types'
 import type { FieldKey, Fields, Template, TemplateSummary } from '../api/types'
@@ -25,6 +25,8 @@ const field = ref<FieldKey>('title')
 const useGrid = ref(false)
 const layout = ref<Grid>(defaultGrid('poster'))
 const loading = ref(true)
+const opening = ref(false)
+let draftRead = 0
 const pending = ref('')
 const error = ref('')
 const message = ref('')
@@ -89,7 +91,8 @@ async function action(name: string, operation: () => Promise<void>) {
   finally { pending.value = '' }
 }
 async function load() {
-  loading.value = true; error.value = ''
+  loading.value = true
+  if (!conflict.value) error.value = ''
   try {
     await ensureSession()
     const [catalog, saved, published, me] = await Promise.all([api.templates(), workbench.drafts(), workbench.published(), workspace.me()])
@@ -97,30 +100,47 @@ async function load() {
     drafts.value = saved.items; publications.value = published.items; identity.value = me
     if (!sources.value.some(item => item.id === sourceId.value)) sourceId.value = sources.value[0]?.id || ''
     queue.value = reviewer.value ? (await workbench.queue()).items : []
-    const draftId = route.query.draftId
-    if (typeof draftId === 'string' && draftId && !active.value) {
-      await openDraft(draftId)
-    }
   } catch (cause) { fail(cause) }
   finally { loading.value = false }
+  if (!error.value && !opening.value) await readLinkedDraft()
 }
+const linkedId = computed(() => typeof route.query.draftId === 'string' ? route.query.draftId : '')
 async function create() {
   await action('create', async () => {
     const draft = await workbench.create(sourceId.value, newName.value.trim())
-    activateDraft(draft)
+    createdDraftId = draft.id
+    try { await router.push({ query: { ...route.query, draftId: draft.id } }) }
+    finally { createdDraftId = '' }
     message.value = '已创建私有草稿，可开始修改。'
   })
 }
-function activateDraft(draft: TemplateDraft) {
-  accept(draft)
+async function readLinkedDraft() {
+  const id = linkedId.value
+  if (id && active.value?.id === id) return
+  const request = ++draftRead
+  active.value = null
+  edited.value = null
   assetId.value = ''
-  if (route.query.draftId !== draft.id) {
-    void router.replace({ query: { ...route.query, draftId: draft.id } })
+  field.value = 'title'
+  conflict.value = false
+  revokePreview()
+  opening.value = !!id
+  error.value = ''
+  if (!id) return
+  try {
+    await ensureSession()
+    const draft = await workbench.draft(id)
+    if (request === draftRead) accept(draft)
+  } catch (cause) {
+    if (request === draftRead) fail(cause)
+  } finally {
+    if (request === draftRead) opening.value = false
   }
 }
 async function openDraft(id: string) {
-  if (dirty.value) return
-  await action('open', async () => { activateDraft(await workbench.draft(id)) })
+  if (dirty.value || pending.value) return
+  if (linkedId.value === id) await readLinkedDraft()
+  else await router.push({ query: { ...route.query, draftId: id } })
 }
 async function saveDraft() {
   if (!active.value || !edited.value) return null
@@ -185,16 +205,43 @@ const boxes = computed(() => {
   })
 })
 watch([edited, layout, useGrid, sample], revokePreview, { deep: true })
-onMounted(load)
-onBeforeUnmount(() => { revokePreview(); revokeReview() })
+watch(linkedId, () => {
+  if (!pending.value) message.value = ''
+  void readLinkedDraft()
+})
+function allowNavigation(creating = false) {
+  if (dirty.value || (pending.value && !creating)) {
+    message.value = dirty.value ? '请先保存当前草稿，再切换或离开工作台。' : '请等待当前操作结束。'
+    return false
+  }
+}
+let createdDraftId = ''
+onBeforeRouteUpdate((to, from) => {
+  if (to.query.draftId !== from.query.draftId) {
+    return allowNavigation(pending.value === 'create' && to.query.draftId === createdDraftId)
+  }
+})
+onBeforeRouteLeave(() => allowNavigation())
+function confirmUnload(event: BeforeUnloadEvent) {
+  if (!dirty.value && !pending.value) return
+  event.preventDefault()
+  event.returnValue = true
+}
+onMounted(() => { window.addEventListener('beforeunload', confirmUnload); void load() })
+onBeforeUnmount(() => {
+  ++draftRead
+  window.removeEventListener('beforeunload', confirmUnload)
+  revokePreview()
+  revokeReview()
+})
 </script>
 
 <template>
   <div class="page workbench-page">
-    <div class="section-heading"><div><span class="eyebrow">将版式变成可复用的创作工具</span><h1>模板工作台</h1><p class="muted">从已有模板开始，编辑文字规则与网格布局，试填后交由其他审核员发布。</p></div><button class="button outline" :disabled="loading || !!pending" @click="load">刷新列表</button></div>
+    <div class="section-heading"><div><span class="eyebrow">将版式变成可复用的创作工具</span><h1>模板工作台</h1><p class="muted">从已有模板开始，编辑文字规则与网格布局，试填后交由其他审核员发布。</p></div><button class="button outline" :disabled="loading || opening || !!pending" @click="load">刷新列表</button></div>
     <div v-if="error" class="error-card" role="alert"><p>{{ error }}</p><button v-if="conflict" class="button outline" :disabled="!!pending" @click="reloadDraft">放弃本页修改，载入最新模板</button><button v-else class="button outline" :disabled="!!pending" @click="load">重新连接与加载</button></div>
     <p v-if="message" class="workbench-message" role="status">{{ message }}</p>
-    <div v-if="loading" class="empty-state"><span class="spinner" /><p>正在读取模板工作台…</p></div>
+    <div v-if="loading || opening" class="empty-state"><span class="spinner" /><p>正在读取模板工作台…</p></div>
     <div v-else class="workbench-layout">
       <aside class="workbench-sidebar">
         <section class="workbench-card"><h2>新建模板</h2><label>起始模板<select v-model="sourceId" :disabled="!!pending || dirty"><option v-for="source in sources" :key="source.id" :value="source.id">{{ source.name }}</option></select></label><label>模板名称<input v-model="newName" maxlength="60" :disabled="!!pending || dirty" /></label><button class="button primary" :disabled="!!pending || dirty || !sourceId || !newName.trim()" @click="create">创建私有草稿</button><p v-if="dirty" class="muted">请先保存当前修改，再新建或切换模板。</p></section>
