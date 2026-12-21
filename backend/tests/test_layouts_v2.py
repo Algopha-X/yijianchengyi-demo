@@ -43,6 +43,54 @@ def test_layout_edits_increment_revision_invalidate_and_copy(client):
     assert not reset["customized"] and reset["document"] == original["document"]
 
 
+def test_concurrent_layout_saves_cannot_overwrite_the_newer_revision(client):
+    task = create(client)
+    path = f"/api/v2/tasks/{task['id']}/layout"
+    first = client.patch(path, json={
+        "expectedRevision": task["revision"],
+        "fields": {"title": {"color": "#123456"}},
+    })
+    assert first.status_code == 200, first.text
+    newer = first.json()
+
+    stale = client.patch(path, json={
+        "expectedRevision": task["revision"],
+        "fields": {"title": {"color": "#abcdef", "align": "center"}},
+    })
+    assert stale.status_code == 409, stale.text
+    assert "REVISION_CONFLICT" in stale.text
+
+    current = client.get(path).json()
+    assert current["revision"] == newer["task"]["revision"]
+    assert current["document"]["fields"]["title"]["color"] == "#123456"
+    assert current["document"]["fields"]["title"]["align"] != "center"
+
+
+def test_resetting_layout_preserves_edited_task_fields(client):
+    task = create(client)
+    fields = dict(task["fields"])
+    fields["title"] = "用户修改过的标题"
+    task = client.patch(f"/api/tasks/{task['id']}", json={
+        "expectedRevision": task["revision"],
+        "fields": fields,
+    }).json()
+    path = f"/api/v2/tasks/{task['id']}/layout"
+    edited = client.patch(path, json={
+        "expectedRevision": task["revision"],
+        "fields": {"title": {"align": "center"}},
+    })
+    assert edited.status_code == 200, edited.text
+
+    reset = client.patch(path, json={
+        "expectedRevision": edited.json()["task"]["revision"],
+        "reset": True,
+    })
+    assert reset.status_code == 200, reset.text
+    assert reset.json()["document"]["fields"]["title"]["align"] == "left"
+    assert reset.json()["task"]["fields"]["title"] == "用户修改过的标题"
+    assert client.get(f"/api/tasks/{task['id']}").json()["fields"]["title"] == "用户修改过的标题"
+
+
 def test_saved_layout_is_the_document_used_by_server_rendering(client):
     task = create(client)
     path = f"/api/v2/tasks/{task['id']}/layout"

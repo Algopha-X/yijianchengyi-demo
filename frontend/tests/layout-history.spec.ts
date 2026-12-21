@@ -31,6 +31,21 @@ describe('layout history', () => {
     expect(history[0]).toBe(10)
     expect(history[history.length - 1]).toBe(59)
   })
+
+  it('returns null when undo or redo has no matching snapshot', () => {
+    expect(undoHistory([], [], 'current')).toBeNull()
+    expect(redoHistory([], [], 'current')).toBeNull()
+  })
+
+  it('caps the history retained while redoing', () => {
+    let past = Array.from({ length: 50 }, (_, index) => index)
+    let future = Array.from({ length: 60 }, (_, index) => index + 100)
+    const result = redoHistory(past, future, 999)!
+    expect(result.past).toHaveLength(50)
+    expect(result.past[0]).toBe(1)
+    expect(result.past[result.past.length - 1]).toBe(999)
+    expect(result.future).toHaveLength(59)
+  })
 })
 
 describe('layout box constraints', () => {
@@ -46,5 +61,11 @@ describe('layout box constraints', () => {
     const box = { x: 900, y: 1200, width: 100, height: 100 }
     expect(constrainBox(box, canvas, 'width', 500)).toMatchObject({ width: 180 })
     expect(constrainBox(box, canvas, 'height', 500)).toMatchObject({ height: 240 })
+  })
+
+  it('keeps the current coordinate when a non-finite value is supplied', () => {
+    const box = { x: 100, y: 200, width: 300, height: 180 }
+    expect(constrainBox(box, canvas, 'x', Number.NaN)).toEqual(box)
+    expect(constrainBox(box, canvas, 'height', Number.POSITIVE_INFINITY)).toEqual(box)
   })
 })

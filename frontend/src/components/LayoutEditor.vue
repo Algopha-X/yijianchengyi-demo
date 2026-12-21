@@ -61,7 +61,17 @@ const editorElement = ref<HTMLDetailsElement | null>(null)
 const mapScale = ref(0.25)
 const drag = ref<DragState | null>(null)
 let sequence = 0
+let loadedKey = ''
+let disposed = false
 let resizeObserver: ResizeObserver | undefined
+
+function taskKey() {
+  return `${props.task.id}\u0000${props.task.templateId || ''}`
+}
+
+function isCurrent(current: number, key: string) {
+  return !disposed && current === sequence && key === taskKey()
+}
 
 const currentField = computed(() =>
   document.value && selected.value !== 'image' ? document.value.fields[selected.value] : null,
@@ -316,21 +326,37 @@ function onKeydown(event: KeyboardEvent) {
 
 async function load() {
   const current = ++sequence
+  const key = taskKey()
+  const taskId = props.task.id
   loading.value = true
+  saving.value = false
   error.value = ''
   notice.value = ''
+  if (loadedKey !== key) {
+    document.value = null
+    savedDocument.value = null
+    customized.value = false
+    past.value = []
+    future.value = []
+    selected.value = 'title'
+    drag.value = null
+    loadedKey = ''
+  }
   try {
-    const result = await api.layout(props.task.id)
-    if (current !== sequence) return
+    const result = await api.layout(taskId)
+    if (!isCurrent(current, key)) return
     document.value = result.document
     savedDocument.value = clone(result.document)
     customized.value = result.customized
     past.value = []
     future.value = []
     selected.value = 'title'
+    loadedKey = key
     await nextTick()
+    if (!isCurrent(current, key)) return
     observeMap()
   } catch (cause) {
+    if (!isCurrent(current, key)) return
     error.value = errorText(cause)
   } finally {
     if (current === sequence) loading.value = false
@@ -357,11 +383,14 @@ function changedFieldLayouts(): NonNullable<LayoutPatch['fields']> {
 
 async function save(reset = false) {
   if (!document.value || saving.value) return
+  const current = sequence
+  const key = taskKey()
   saving.value = true
   error.value = ''
   notice.value = ''
   try {
     const latest = await props.flush()
+    if (!isCurrent(current, key)) return
     const fields = changedFieldLayouts()
     const imageSlot = !reset && savedDocument.value &&
       (document.value.imageSlot.fit !== savedDocument.value.imageSlot.fit ||
@@ -372,6 +401,7 @@ async function save(reset = false) {
       ? { expectedRevision: latest.revision, reset: true }
       : { expectedRevision: latest.revision, fields, imageSlot }
     const result = await api.saveLayout(latest.id, payload)
+    if (!isCurrent(current, key)) return
     document.value = result.document
     savedDocument.value = clone(result.document)
     customized.value = result.customized
@@ -380,9 +410,10 @@ async function save(reset = false) {
     notice.value = reset ? '已恢复模板默认样式，文字内容保持不变。' : '文字与排版已保存；请重新生成预览后再导出。'
     emit('saved', result)
   } catch (cause) {
+    if (!isCurrent(current, key)) return
     error.value = errorText(cause)
   } finally {
-    saving.value = false
+    if (isCurrent(current, key)) saving.value = false
   }
 }
 
@@ -453,6 +484,8 @@ onMounted(() => {
   window.addEventListener('pointercancel', endDrag)
 })
 onBeforeUnmount(() => {
+  disposed = true
+  sequence++
   resizeObserver?.disconnect()
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pointermove', moveDrag)
