@@ -110,13 +110,19 @@ async function copy() {
       loginRequired.value = true
       return
     }
-    let attempt = copyAttempts.get(item.id)
+    const attemptId = identity.account.id + ':' + item.id
+    let attempt = copyAttempts.get(attemptId)
     if (!attempt) {
       attempt = { name: item.name.slice(0, 56) + '（副本）', key: crypto.randomUUID() }
-      copyAttempts.set(item.id, attempt)
+      copyAttempts.set(attemptId, attempt)
     }
     const result = await community.copy(item.id, attempt.name, attempt.key)
-    await router.push({ name: 'TemplateWorkbench', query: { draftId: result.id } })
+    const failure = await router.push({ name: 'TemplateWorkbench', query: { draftId: result.id } })
+    if (failure) {
+      copyError.value = '副本已创建，工作台未打开。请重试打开同一副本。'
+      return
+    }
+    copyAttempts.delete(attemptId)
   } catch (cause) {
     if (cause instanceof ApiError && cause.status === 401) {
       loginRequired.value = true
