@@ -1,5 +1,9 @@
 # 一键成艺 · 演示系统源码
 
+> **单页海报分析修复任务** · [任务分工、复现样例和验收步骤](docs/poster-analysis/README.md)
+>
+> 复现提交为 [`f6f440c`](https://github.com/zmxcv294/yijianchengyi-demo/commit/f6f440cac9b6ac2302c19c3686262b06e7ea9fde)。开发从最新 `origin/main` 建分支。下方 12 月 19 日的双人调试说明保留作历史记录。
+
 > **2026-12-19 交付候选版**　[开始调试与创建个人分支](00-开始调试.txt) · [01 模板社区与工作台](01-模板社区与工作台-Agent.txt) · [02 高级编辑与导出](02-高级编辑与导出-Agent.txt)
 >
 > 共同代码基线为 [`980f60c`](https://github.com/zmxcv294/yijianchengyi-demo/commit/980f60c2e74e97b348fc2066e64ed6c7e793daa4)，调试说明在后续提交中补入。默认使用 Mock。[查看本机 2B 实测、单页恢复步骤与限制](docs/CPU2-REVIEW.md)。下文保留此前各版本记录。
