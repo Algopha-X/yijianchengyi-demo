@@ -14,6 +14,7 @@ from app.services.templates import (
 )
 
 LABELS = {
+    "主标题": "title",
     "标题": "title",
     "副标题": "subtitle",
     "正文": "body",
@@ -22,6 +23,13 @@ LABELS = {
     "主办方": "organizer",
 }
 LABEL_PATTERN = re.compile(r"(?<!副)(副标题|主办方|标题|正文|时间|地点)\s*[：:]")
+# Multi-page planning also consumes LABEL_PATTERN. Keep its original tokenization.
+FIELD_BOUNDARY_PATTERN = re.compile(
+    r"^[^\S\r\n]*(?:(?:[-*+•·●]|\d+[.、)])[^\S\r\n]*)?"
+    r"(?P<line>[\u4e00-\u9fff]{1,20})[^\S\r\n]*[：:]"
+    r"|(?<![主副])(?P<inline>主标题|副标题|主办方|标题|正文|时间|地点)[^\S\r\n]*[：:]",
+    re.MULTILINE,
+)
 AMOUNT_PATTERN = re.compile(
     r"(?:[¥￥$]\s*\d+(?:[.,]\d+)*|\d+(?:\.\d+)?\s*(?:万元|千元|亿元|元|美元|人民币)|"
     r"[一二三四五六七八九十百千万两零]+(?:万元|千元|亿元|元))"
@@ -43,20 +51,44 @@ ANALYSIS_KEYS = {
 }
 
 
+def _labeled_sections(raw: str) -> list[tuple[str, str]]:
+    """Find field boundaries and keep the original text outside extracted fields."""
+    matches = []
+    current = None
+    for match in FIELD_BOUNDARY_PATTERN.finditer(raw):
+        label = match["line"] or match["inline"]
+        if match["inline"] and match.start() and raw[match.start() - 1] not in "。；;，,！？!? \t\r\n":
+            # Preserve adjacent legacy labels on a tagged line, while avoiding
+            # label words embedded in unstructured prose.
+            if not matches or not current or "\n" in raw[matches[-1][0].end() : match.start()]:
+                continue
+        # A prose line such as "报名网址：..." can be part of an explicit body.
+        if label not in LABELS and current == "body":
+            continue
+        matches.append((match, label))
+        current = LABELS.get(label)
+
+    sections = []
+    for index, (match, label) in enumerate(matches):
+        following = matches[index + 1][0] if index + 1 < len(matches) else None
+        end = following.start() if following else len(raw)
+        value = raw[match.end() : end].strip()
+        # A full stop immediately before the following label separates tagged fields.
+        # The final body punctuation remains part of the user's text.
+        if following and following["inline"]:
+            value = re.sub(r"[。；;]\s*$", "", value).rstrip()
+        sections.append((label, value))
+    return sections
+
+
 def _labeled_values(task: dict[str, Any]) -> tuple[dict[str, str], dict[str, tuple[str, ...]]]:
     """Extract labeled values without silently choosing conflicting duplicates."""
     result = {key: "" for key in FIELD_KEYS}
     found: dict[str, list[str]] = {}
     raw = task.get("rawText", "")
-    matches = list(LABEL_PATTERN.finditer(raw))
-    for index, match in enumerate(matches):
-        end = matches[index + 1].start() if index + 1 < len(matches) else len(raw)
-        value = raw[match.end() : end].strip()
-        # A full stop immediately before the following label separates tagged fields.
-        # The final body punctuation remains part of the user's text.
-        if index + 1 < len(matches):
-            value = re.sub(r"[。；;]\s*$", "", value).rstrip()
-        found.setdefault(LABELS[match.group(1)], []).append(value)
+    for label, value in _labeled_sections(raw):
+        if label in LABELS:
+            found.setdefault(LABELS[label], []).append(value)
     conflicts: dict[str, tuple[str, ...]] = {}
     for key, values in found.items():
         if len(set(values)) > 1:
@@ -65,7 +97,7 @@ def _labeled_values(task: dict[str, Any]) -> tuple[dict[str, str], dict[str, tup
             result[key] = values[0]
     # A model-free route must not throw away ordinary natural-language input.
     # Keep it verbatim as an editable body; do not invent a title/time/location.
-    if not matches and raw.strip():
+    if not found and raw.strip():
         result["body"] = raw.strip()
     return result, conflicts
 
