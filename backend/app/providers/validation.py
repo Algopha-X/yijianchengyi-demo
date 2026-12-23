@@ -23,11 +23,18 @@ LABELS = {
     "主办方": "organizer",
 }
 LABEL_PATTERN = re.compile(r"(?<!副)(副标题|主办方|标题|正文|时间|地点)\s*[：:]")
+BODY_LABELS = {"正文", "核心信息", "核心要点", "行动号召"}
+POSTER_SECTION_LABELS = {
+    "底部落款", "落款", "品牌占位", "日期占位", "主视觉", "视觉描述",
+    "视觉元素描述", "版式建议", "配色与字体建议", "生成参数", "生成参数建议",
+}
+SECTION_LABELS = LABELS.keys() | BODY_LABELS | POSTER_SECTION_LABELS
 # Multi-page planning also consumes LABEL_PATTERN. Keep its original tokenization.
 FIELD_BOUNDARY_PATTERN = re.compile(
     r"^[^\S\r\n]*(?:(?:[-*+•·●]|\d+[.、)])[^\S\r\n]*)?"
     r"(?P<line>[\u4e00-\u9fff]{1,20})[^\S\r\n]*[：:]"
-    r"|(?<![主副])(?P<inline>主标题|副标题|主办方|标题|正文|时间|地点)[^\S\r\n]*[：:]",
+    r"|(?<![主副])(?P<inline>主标题|副标题|主办方|标题|正文|时间|地点"
+    r"|(?<=[。；;])(?:核心信息|核心要点|行动号召))[^\S\r\n]*[：:]",
     re.MULTILINE,
 )
 AMOUNT_PATTERN = re.compile(
@@ -63,10 +70,10 @@ def _labeled_sections(raw: str) -> list[tuple[str, str]]:
             if not matches or not current or "\n" in raw[matches[-1][0].end() : match.start()]:
                 continue
         # A prose line such as "报名网址：..." can be part of an explicit body.
-        if label not in LABELS and current == "body":
+        if current == "body" and label not in SECTION_LABELS:
             continue
         matches.append((match, label))
-        current = LABELS.get(label)
+        current = "body" if label in BODY_LABELS else LABELS.get(label)
 
     sections = []
     for index, (match, label) in enumerate(matches):
@@ -81,12 +88,29 @@ def _labeled_sections(raw: str) -> list[tuple[str, str]]:
     return sections
 
 
+def _poster_body(sections: list[tuple[str, str]]) -> str:
+    content = [value for label, value in sections if label in BODY_LABELS - {"行动号召"}]
+    calls_to_action = [value for label, value in sections if label == "行动号召"]
+    paragraphs: list[str] = []
+    for value in (*content, *calls_to_action):
+        if not value:
+            continue
+        # A labeled excerpt may already be present as a paragraph or sentence.
+        excerpt = re.escape(value.rstrip("。；;！？!?") or value)
+        repeated = re.compile(rf"(?:^|[\n。；;！？!?])\s*{excerpt}(?=$|[\n。；;！？!?])")
+        if value in paragraphs or any(repeated.search(paragraph) for paragraph in paragraphs):
+            continue
+        paragraphs.append(value)
+    return "\n".join(paragraphs)
+
+
 def _labeled_values(task: dict[str, Any]) -> tuple[dict[str, str], dict[str, tuple[str, ...]]]:
     """Extract labeled values without silently choosing conflicting duplicates."""
     result = {key: "" for key in FIELD_KEYS}
     found: dict[str, list[str]] = {}
     raw = task.get("rawText", "")
-    for label, value in _labeled_sections(raw):
+    sections = _labeled_sections(raw)
+    for label, value in sections:
         if label in LABELS:
             found.setdefault(LABELS[label], []).append(value)
     conflicts: dict[str, tuple[str, ...]] = {}
@@ -97,7 +121,10 @@ def _labeled_values(task: dict[str, Any]) -> tuple[dict[str, str], dict[str, tup
             result[key] = values[0]
     # A model-free route must not throw away ordinary natural-language input.
     # Keep it verbatim as an editable body; do not invent a title/time/location.
-    if not found and raw.strip():
+    has_body_label = any(label in BODY_LABELS for label, _ in sections)
+    if "body" not in conflicts and has_body_label:
+        result["body"] = _poster_body(sections)
+    if not found and not has_body_label and raw.strip():
         result["body"] = raw.strip()
     return result, conflicts
 
